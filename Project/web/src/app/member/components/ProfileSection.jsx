@@ -10,7 +10,13 @@ import {
 } from "@/hooks/useRewardsRefresh";
 
 const BASE = "/mho-sections";
-const PROFILE_REWARD = { pointsPerProfile: 50, qualityPerProfile: 1 };
+// what the server credits per completed profile by default (backend lib/primary.js defaultProfilePoints)
+const REWARD = {
+  patient: { pointsPerProfile: 50, qualityPerProfile: 1, pointsPerSurvey: 50, qualityPerSurvey: 1 },
+  "care giver": { pointsPerProfile: 50, qualityPerProfile: 1, pointsPerSurvey: 50, qualityPerSurvey: 1 },
+  "healthcare professional": { pointsPerProfile: 70, qualityPerProfile: 5 },
+};
+const PROFILE_REWARD = REWARD.patient;
 const SECTIONS = {
   patient: {
     folder: "patient",
@@ -97,11 +103,16 @@ function loadStyle(href) {
   document.head.appendChild(link);
 }
 
-export default function ProfileSection({ view = "all", categories, onFail, onItems, handleRef, lang = "en", theme = "light", sound = true }) {
+/**
+ * primary: database names of the primary profiles (dashboard API d.profile.sections[].primary). The packages show them
+ * first and open every other profile at once when all of them are complete (unlock "all").
+ */
+export default function ProfileSection({ view = "all", categories, onFail, onItems, handleRef, lang = "en", theme = "light", sound = true, primary = null }) {
   const user = useMember();
   const hostRef = React.useRef(null);
   const key = user?.category?.trim().toLowerCase();
   const section = categories && !categories.includes(key) ? undefined : sectionOf(key);
+  const primaryKey = Array.isArray(primary) && primary.length ? primary.join("|") : "";
 
   React.useEffect(() => {
     if (!section || !hostRef.current) return undefined;
@@ -152,8 +163,11 @@ export default function ProfileSection({ view = "all", categories, onFail, onIte
           assetBase: root,
           // what the server credits per profile (backend lib/points.js; an admin can set other points on a profile),
           // so the package shows the same numbers as the header
-          config: { rewards: PROFILE_REWARD },
-          rewards: PROFILE_REWARD,
+          config: { rewards: REWARD[key] || PROFILE_REWARD, unlock: "all", ...(primaryKey ? { primary: primaryKey.split("|") } : {}) },
+          rewards: REWARD[key] || PROFILE_REWARD,
+          // primary profiles first, then every other profile opens at the same time
+          unlock: "all",
+          ...(primaryKey ? { primary: primaryKey.split("|") } : {}),
           view,
           // a soft sound on every answer, as in the original section packages; the member can turn it off
           sound,
@@ -185,7 +199,7 @@ export default function ProfileSection({ view = "all", categories, onFail, onIte
       if (handleRef) handleRef.current = null;
       if (mounted) mounted.unmount();
     };
-  }, [section?.folder, user?._id, view, lang, theme, sound]);
+  }, [section?.folder, user?._id, view, lang, theme, sound, primaryKey]);
 
   if (!section) return null;
   return <div ref={hostRef} />;

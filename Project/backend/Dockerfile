@@ -32,6 +32,7 @@ ENV NODE_ENV=development
 RUN (npm ci || npm install) && npm install -g nodemon
 COPY app ./app
 COPY utils ./utils
+COPY scripts ./scripts
 RUN rm -rf app/utils && ln -s ../utils app/utils
 EXPOSE 3000
 CMD ["nodemon", "app/server.js"]

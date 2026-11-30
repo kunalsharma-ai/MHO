@@ -1,14 +1,14 @@
 "use client";
 // Surveys: what is open for the member, what they started, and how every survey they took ended
 // (completed, did not qualify, quota full). Taking a survey still goes through the existing runner (/survey?name=...),
-// so screening and quota logic are unchanged. The panel's own health surveys from the supplied section package are
-// shown with the package's cards, as before.
+// so screening and quota logic are unchanged. Profiles and surveys are kept apart: profile cards live on My Profile only,
+// real surveys are never added to the profiles. The history lists every real survey with its outcome (Complete,
+// Terminate, Overquota, Dropout) and points, plus the profile surveys the member completed, tagged "Profile survey".
+// Primary profiles (basic, financial, educational, professional) are never in the history.
 import React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/util";
-import ProfileSection from "../../components/ProfileSection";
-import SectionCard from "../../components/SectionCard";
 import { useMx } from "../data";
 import { PageHead, SurveyTiles, sectionHref, sectionTitle } from "../parts";
 import { Icon, Tabs, Empty, fmtDate } from "../kit";
@@ -43,24 +43,26 @@ function useLegacyList(enabled) {
 }
 
 const OUTCOME = {
-  completed: ["Completed", "ok", "Thank you. Points are added for completed surveys."],
-  "not-qualified": ["Did not qualify", "bad", "The screening questions showed this study needed a different profile. No points are given, and your profile is unaffected."],
-  "quota-full": ["Quota full", "warn", "The study had already reached the number of people it needed."],
-  "in-progress": ["In progress", "info", "You started this survey and can continue while it is open."],
+  completed: ["Complete", "ok", "Thank you. Points are added for completed surveys and profile surveys."],
+  "not-qualified": ["Terminate", "bad", "The screening questions showed this study needed a different profile. No points are given, and your profile is unaffected."],
+  "quota-full": ["Overquota", "warn", "The study had already reached the number of people it needed. No points are given."],
+  "in-progress": ["Dropout", "info", "You left this survey before the end. You can continue while it is open; points are added only when it is complete."],
 };
 
 /** How a member takes part, with where they are now: profiles first, then the panel's health surveys, then studies. */
 function TakePart({ available, onOpenAvailable }) {
   const { d, balance } = useMx();
-  const sections = d?.profile?.sections || [];
+  // step 1 is the primary profiles; the others open together once they are done
+  const all = d?.profile?.sections || [];
+  const sections = all.some((x) => x.primary) ? all.filter((x) => x.primary) : all;
   const done = sections.filter((x) => x.status === "complete").length;
   const next = d?.profile?.next;
   const profP = sections.length ? done / sections.length : 0;
   const steps = [
-    { icon: "profile", title: "Complete your profiles", text: sections.length ? `${done} of ${sections.length} done. Your answers decide which studies you are invited to.` : "Answer your profile questions.",
+    { icon: "profile", title: "Complete your primary profiles", text: sections.length ? `${done} of ${sections.length} done. Your answers decide which studies you are invited to.` : "Answer your profile questions.",
       p: profP, state: profP >= 1 ? "done" : "now", action: next ? <Link className="mx-btn sm" href={sectionHref(next)}>Continue: {sectionTitle(next)} <Icon name="arrow" size={14} /></Link> : <Link className="mx-btn sm ghost" href="/member/profiles">Open my profiles</Link> },
-    { icon: "lock", title: "Unlock health surveys", text: "Your panel's health surveys open one by one once the About You profiles are complete.",
-      p: null, state: profP >= 1 ? "now" : "next", action: <a className="mx-btn sm ghost" href="#mx-ps-h">See them <Icon name="arrow" size={14} /></a> },
+    { icon: "lock", title: "Unlock all other profiles", text: "Once your primary profiles are complete, all your other profiles open together on My Profile.",
+      p: null, state: d?.profile?.primaryDone ? "done" : "next", action: <Link className="mx-btn sm ghost" href="/member/profiles">My Profile <Icon name="arrow" size={14} /></Link> },
     { icon: "surveys", title: "Take matched studies", text: available ? `${available} stud${available === 1 ? "y is" : "ies are"} open for you now. Each card shows the time and reward first.` : "New studies appear here when your answers match one.",
       p: null, state: available ? "now" : "next", action: available ? <button type="button" className="mx-btn sm" onClick={onOpenAvailable}>Start a survey <Icon name="arrow" size={14} /></button> : null },
     { icon: "gift", title: "Earn and redeem points", text: `${balance.points.toLocaleString()} points so far. Points land in Rewards as soon as a survey is complete.`,
@@ -84,28 +86,6 @@ function TakePart({ available, onOpenAvailable }) {
         ))}
       </ol>
     </section>
-  );
-}
-
-function PanelSurveys() {
-  const { sectionLang: lang, mode, sound } = useMx();
-  const handle = React.useRef(null);
-  const [items, setItems] = React.useState([]);
-  const [ready, setReady] = React.useState(false);
-  const onItems = React.useCallback((list) => { setItems(Array.isArray(list) ? list : []); setReady(true); }, []);
-  return (
-    <>
-      <ProfileSection lang={lang} theme={mode} sound={sound} view="headless" categories={["patient", "care giver", "healthcare professional"]} handleRef={handle} onItems={onItems} />
-      {ready && items.length > 0 && (
-        <section className="mx-card" aria-labelledby="mx-ps-h">
-          <div className="mx-sec-h"><div><span className="mx-eyebrow">Panel surveys</span><h2 id="mx-ps-h" style={{ marginTop: 6 }}>Your panel&apos;s profile steps and health surveys</h2>
-            <p>Your panel&apos;s own steps, in the order your panel sets. Locked health surveys open once the About You profiles before them are complete.</p></div></div>
-          <div className="mx-pcards mx-embed">
-            {items.map((it, i) => <SectionCard key={it?.p?.id || i} handle={handle.current} item={{ ...it, n: i + 1 }} />)}
-          </div>
-        </section>
-      )}
-    </>
   );
 }
 
@@ -165,10 +145,10 @@ export default function Surveys() {
                   const [label, tone, why] = OUTCOME[h.status] || [h.status, "", ""];
                   return (
                     <tr key={`${h.slug}-${i}`}>
-                      <td data-l="Survey"><b>{h.name}</b></td>
+                      <td data-l="Survey"><b>{h.kind === "profile-survey" ? sectionTitle(h) : h.name}</b>{h.kind === "profile-survey" && <> <span className="mx-chip info" style={{ fontSize: 11, padding: "1px 8px", marginLeft: 6, verticalAlign: "middle" }}>Profile survey</span></>}</td>
                       <td data-l="Outcome"><span className={`mx-chip ${tone}`} title={why}>{label}</span></td>
-                      <td data-l="Started">{fmtDate(h.startedAt)}</td>
-                      <td data-l="Ended">{h.status === "in-progress" ? "—" : fmtDate(h.endedAt)}</td>
+                      <td data-l="Started">{h.startedAt ? fmtDate(h.startedAt) : "—"}</td>
+                      <td data-l="Ended">{h.status === "in-progress" || !h.endedAt ? "—" : fmtDate(h.endedAt)}</td>
                       <td data-l="Points">{h.points ? h.points.toLocaleString() : "—"}</td>
                       <td data-l="Action">{h.resumable ? <a className="mx-btn sm" href={`/survey?name=${encodeURIComponent(h.slug)}`}>Continue</a> : ""}</td>
                     </tr>
@@ -184,7 +164,6 @@ export default function Surveys() {
           </div>
         ) : <Empty icon="calendar" title="No survey history yet">Surveys you take will be listed here with how each one ended.</Empty>}
       </section>
-      <PanelSurveys />
       <section className="mx-card" aria-labelledby="mx-how-h">
         <span className="mx-eyebrow">How surveys work</span>
         <h2 id="mx-how-h" style={{ margin: "6px 0 16px" }}>From invitation to reward</h2>

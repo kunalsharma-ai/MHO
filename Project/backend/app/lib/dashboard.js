@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { segmentFor } from "./segments.js";
 import { journeyFor, latestConsent } from "./journey.js";
 import { profileStatus, highlightsFor } from "./profileStatus.js";
+import { refId } from "./points.js";
 
 const norm = (v) => String(v ?? "").trim().toLowerCase();
 // same rule as new-module/Survey.js applyEligibility: every filter question must match one of the member's answers
@@ -15,8 +16,39 @@ const qualifies = (filters, answers) =>
 
 const NOT_RESEARCH = new Set(["welcome"]); // the onboarding questionnaire is not shown as a research survey
 
-/** Surveys of the member's category split by their own participation, from the Survey and Response collections. */
-export async function surveysFor(user) {
+/**
+ * The member's completed profile surveys (every profile that is NOT primary), for the survey history: status complete,
+ * the points credited and the day they were credited (Reward ledger, lib/points.js). Primary profiles (basic,
+ * financial, educational, professional) belong to My Profile and are never listed as surveys.
+ */
+async function profileSurveysDone(user, profile) {
+    const done = (profile?.sections || []).filter((s) => !s.primary && s.status === "complete");
+    if (!done.length) return [];
+    const Reward = mongoose.models.Reward;
+    const ids = done.map((s) => refId("Profile", `${user._id}:${norm(s.slug)}`));
+    const rows = Reward ? await Reward.find({ user: user._id, "reference.id": { $in: ids } }).select("reference.id reward createdAt").lean().catch(() => []) : [];
+    const byId = Object.fromEntries(rows.map((r) => [String(r.reference?.id), r]));
+    return done.map((s, i) => {
+        const r = byId[String(ids[i])];
+        return {
+            slug: s.slug,
+            name: s.name,
+            kind: "profile-survey",
+            status: "completed",
+            startedAt: null,
+            endedAt: r?.createdAt || null,
+            points: Number(r?.reward) || Number(s.points) || 0,
+            resumable: false,
+        };
+    });
+}
+
+/**
+ * Surveys of the member's category split by their own participation, from the Survey and Response collections.
+ * Real surveys are never profiles: they are listed here only, with how each one ended. The history also lists the
+ * profile surveys the member completed (kind "profile-survey"), tagged so the member can tell them apart.
+ */
+export async function surveysFor(user, profile = null) {
     const Survey = mongoose.model("Survey");
     const Response = mongoose.model("Response");
     const Answer = mongoose.model("Answer");
@@ -40,6 +72,7 @@ export async function surveysFor(user) {
         .filter((r) => !NOT_RESEARCH.has(r.survey?.slug))
         .map((r) => ({
             slug: r.survey?.slug,
+            kind: "survey",
             name: bySlug[r.survey?.slug]?.name || r.survey?.name || r.survey?.slug,
             status: { dropout: "in-progress", complete: "completed", terminate: "not-qualified", overquota: "quota-full" }[norm(r.status)] || norm(r.status),
             startedAt: r.timeline?.start || r.createdAt,
@@ -48,12 +81,17 @@ export async function surveysFor(user) {
             resumable: norm(r.status) === "dropout" && Boolean(bySlug[r.survey?.slug] && open(bySlug[r.survey?.slug])),
         }));
     const count = (st) => history.filter((h) => h.status === st).length;
+    const profileSurveys = await profileSurveysDone(user, profile || (await profileStatus(user).catch(() => null)));
+    // newest first; a survey that is still running has no end date and sorts by its start
+    const when = (h) => new Date(h.endedAt || h.startedAt || 0).getTime();
+    const all = [...history, ...profileSurveys].sort((a, b) => when(b) - when(a));
     return {
         available,
         inProgress: history.filter((h) => h.status === "in-progress"),
         completed: history.filter((h) => h.status === "completed"),
-        history: history.slice(0, 20),
+        history: all.slice(0, 50),
         counts: {
+            profileSurveys: profileSurveys.length,
             available: available.length,
             inProgress: count("in-progress"),
             completed: count("completed"),
@@ -70,7 +108,7 @@ function notificationsFor({ journey, profile, surveys }) {
     if (journey.consent?.status === "outdated") list.push({ kind: "consent", level: "action", text: "The panel terms were updated. Please review and sign the new version.", action: "consent" });
     if (surveys.counts.available) list.push({ kind: "surveys", level: "info", text: `${surveys.counts.available} survey${surveys.counts.available === 1 ? " is" : "s are"} available for your profile.`, action: "surveys" });
     if (surveys.inProgress.some((s) => s.resumable)) list.push({ kind: "resume", level: "info", text: "You have a survey in progress. You can pick up where you left off.", action: "surveys" });
-    const next = profile.sections.find((s) => s.status !== "complete");
+    const next = profile.sections.find((s) => s.status !== "complete" && !s.locked);
     if (next) list.push({ kind: "profile", level: "action", text: `Complete your ${next.name} to be matched with more studies.`, action: "profile", section: next.slug });
     if (journey.consent?.status === "valid" && journey.consent.signedAt) list.push({ kind: "consent-ok", level: "done", text: "Your consent has been recorded.", at: journey.consent.signedAt });
     return list;
@@ -78,15 +116,15 @@ function notificationsFor({ journey, profile, surveys }) {
 
 export async function dashboardFor(user) {
     const segment = segmentFor(user.category);
-    const [journey, profile, surveys, consent, highlights] = await Promise.all([
+    const profile = await profileStatus(user);
+    const [journey, surveys, consent, highlights] = await Promise.all([
         journeyFor(user),
-        profileStatus(user),
-        surveysFor(user),
+        surveysFor(user, profile),
         latestConsent(user._id),
         highlightsFor(user, segmentFor(user.category)?.id),
     ]);
     const home = (user.address || []).find((a) => a.tag === "home") || user.address?.[0] || {};
-    const nextSection = profile.sections.find((s) => s.status !== "complete") || null;
+    const nextSection = profile.sections.find((s) => s.status !== "complete" && !s.locked) || null;
     return {
         segment: segment?.id || "",
         member: {

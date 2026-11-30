@@ -12,6 +12,10 @@ import { PageHead, sectionTitle } from "../parts";
 import { sectionArt } from "../art";
 import { Icon } from "../kit";
 import Family from "./Family";
+import { ResearchConsole, CircleOfCare, JourneyPath } from "./Signature";
+
+// the member's profiles with their real progress (dashboard API), one design per panel; it used to be on the dashboard
+const SIGNATURE = { hcp: ResearchConsole, caregiver: CircleOfCare, patient: JourneyPath };
 
 function Opener({ handleRef }) {
   const params = useSearchParams();
@@ -30,20 +34,24 @@ function Opener({ handleRef }) {
 }
 
 export default function Profiles() {
-  const { member, d, panel, sectionLang: lang, mode, sound } = useMx();
+  const { member, d, dash, panel, sectionLang: lang, mode, sound } = useMx();
   const [failed, setFailed] = React.useState(false);
   const handleRef = React.useRef(null);
   if (!member) return <LoadingOverlay />;
   // members under 18 answer the questions the bank tags for teens, shared with their parent (Family page)
   if (String(member.category || "").trim().toLowerCase() === "minor patient") return <Family />;
   const sections = d?.profile?.sections || [];
+  const Sig = SIGNATURE[panel] || JourneyPath;
+  // primary profiles (an admin can change them): the section package shows them first and opens all the others at once
+  const primary = sections.filter((x) => x.primary).map((x) => x.name);
   const done = sections.filter((s) => s.status === "complete").length;
   const next = d?.profile?.next;
   const facts = sections.length ? [["Profiles complete", `${done} / ${sections.length}`], ["Questions answered", `${d?.profile?.overall ?? 0}%`], ...(next ? [["Next up", sectionTitle(next)]] : [])] : [];
   return (
     <>
       <PageHead icon="profile" title="My Profile" facts={facts} art={sectionArt(panel, next?.slug || "basic", next?.name || "basic")}
-        lead="Answer your profile sections step by step. Your answers are saved to your account as you go, and you can come back to edit any of them." />
+        lead="Start with your primary profiles. When they are all complete, every other profile opens at once. Your answers are saved as you go, so you can close a profile half way and finish it later. Points are added when a profile is complete." />
+      <Sig />
       <React.Suspense fallback={null}><Opener handleRef={handleRef} /></React.Suspense>
       {!sectionOf(member.category) || failed ? (
         <>
@@ -52,7 +60,9 @@ export default function Profiles() {
         </>
       ) : (
         <div className="mx-embed" style={{ borderRadius: 28, overflow: "hidden", boxShadow: "var(--sh-lg)" }}>
-          <ProfileSection lang={lang} theme={mode} sound={sound} view="profiles" handleRef={handleRef} onFail={() => setFailed(true)}/>
+          {dash.loading && !d ? <div className="mx-skel" style={{ minHeight: 320 }} /> : (
+            <ProfileSection lang={lang} theme={mode} sound={sound} view="all" primary={primary} handleRef={handleRef} onFail={() => setFailed(true)} />
+          )}
         </div>
       )}
     </>

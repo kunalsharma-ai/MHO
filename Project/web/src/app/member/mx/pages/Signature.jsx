@@ -16,7 +16,8 @@ const useSections = () => {
   const { d } = useMx();
   const secs = d?.profile?.sections || [];
   const done = secs.filter((s) => s.status === "complete").length;
-  const next = secs.find((s) => s.status !== "complete") || null;
+  // a profile that opens only after the primary profiles is never "next"
+  const next = secs.find((s) => s.status !== "complete" && !s.locked) || null;
   return { secs, done, next, overall: d?.profile?.overall ?? 0 };
 };
 
@@ -55,7 +56,7 @@ export function ResearchConsole() {
               <span className="code">S{String(i + 1).padStart(2, "0")}</span>
               <span className="nm">{sectionTitle(s)}</span>
               <span className="bar" aria-hidden="true"><i /></span>
-              <span className="val">{s.status === "complete" ? (Number(s.points) > 0 ? `+${s.points}` : "DONE") : `${s.answered}/${s.total}`}</span>
+              <span className="val">{s.status === "complete" ? (Number(s.points) > 0 ? `+${s.points}` : "DONE") : s.locked ? "LOCKED" : `${s.answered}/${s.total}`}</span>
             </Link>
           </li>
         ))}
@@ -98,7 +99,7 @@ export function CircleOfCare() {
         <ul>
           {secs.map((s, i) => (
             <li key={s.slug} style={{ "--i": i }} className={s.status === "complete" ? "ok" : ""}>
-              <Link href={sectionHref(s)}><img src={sectionArt(panel, s.slug, s.name)} alt="" width="28" height="28" /><span>{sectionTitle(s)}</span><small>{s.status === "complete" ? (Number(s.points) > 0 ? `+${s.points} pts` : "Done") : s.answered ? `${Math.round(pctOf(s) * 100)}%` : Number(s.points) > 0 ? `${s.points} pts` : "Start"}</small></Link>
+              <Link href={sectionHref(s)}><img src={sectionArt(panel, s.slug, s.name)} alt="" width="28" height="28" /><span>{sectionTitle(s)}</span><small>{s.status === "complete" ? (Number(s.points) > 0 ? `+${s.points} pts` : "Done") : s.locked ? "Locked" : s.answered ? `${Math.round(pctOf(s) * 100)}%` : Number(s.points) > 0 ? `${s.points} pts` : "Start"}</small></Link>
             </li>
           ))}
         </ul>

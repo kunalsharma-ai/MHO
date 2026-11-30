@@ -19,7 +19,8 @@ const DEFAULTS = {
   theme: 'auto',            // 'auto' | 'light' | 'dark'
   sound: true,              // default sound state for first-time visitors
   showHero: true,
-  unlock: 'sequential',     // surveys after About You: 'sequential' (one at a time) | 'all'
+  unlock: 'all',            // profile surveys after the primary profiles: 'all' (all at once) | 'sequential' (one at a time)
+  primary: null,            // database names of the primary profiles (default: basic, financial, educational, professional)
   rewards: { pointsPerProfile: 50, pointsPerSurvey: 50, qualityPerProfile: 1, qualityPerSurvey: 1, pointsPerUsd: 1000 },
   storageKey: 'mho.patient.v1',
   disableSW: true,

@@ -40,7 +40,7 @@
   "fDone": "Completed",
   "profEyebrow3": "Your profiles",
   "profTitle3": "Complete your profiles",
-  "profSub3": "{n} to go — pick any, in any order. Your answers save as you go.",
+  "profSub3": "{n} to go. Primary profiles first, then all the others open together. Your answers save as you go.",
   "profSubDone3": "Every profile is complete. Tap one to review or edit your answers.",
   "allProfilesTitle3": "Nothing left to do 🎉",
   "allProfilesSub3": "All profiles are complete. We’ll let you know when new ones arrive.",
@@ -55,5 +55,15 @@
   "doneAll3": "Every profile complete — your Clinical Genome is fully sequenced!",
   "incomeIn": "Amounts in",
   "doneNextItem": "Next profile: {name}",
-  "heroContinue": "Continue: {name}"
+  "heroContinue": "Continue: {name}",
+  "primaryEyebrow": "Step 1 · Primary profiles",
+  "primaryTitle": "Your primary profiles",
+  "primarySub": "Complete these {n} first. When they are done, all your other profiles open at once. Your answers save as you go, so you can close and come back.",
+  "primarySubDone": "All primary profiles are complete. Tap any one to review or edit your answers.",
+  "othersEyebrow": "Step 2 · More profiles",
+  "othersTitle": "Your other profiles",
+  "othersLocked": "Locked until your primary profiles are complete ({done} of {total} done). Then they all open together.",
+  "othersOpen": "All open. Answer them in any order, and save and close any time.",
+  "stLocked": "Locked",
+  "lockedToast": "Complete your primary profiles first: {list}"
 }

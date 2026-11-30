@@ -5,7 +5,7 @@
  *   • awarded ONCE per profile — editing, revisiting or re-submitting a completed profile never adds more
  *     (the store only records the first completion, and the API call sends 0 for edits)
  *   • the Quality Score is an accumulated number of points (5, 10, 15 …), never converted to a percentage
- *   • nothing is locked: every profile can be opened in any order
+ *   • primary profiles first; once they are all complete every other profile opens at the same time (gateOf)
  *
  * Change the numbers WITHOUT a rebuild in public/config.js (stand-alone) or the `config` mount option (embed):
  *   window.MHO_CONFIG = { rewards: { pointsPerProfile: 70, qualityPerProfile: 5 }, order: ['basic', …] }
@@ -13,7 +13,7 @@
  * Totals are always computed from the real list of completed profiles — no hard-coded totals anywhere.
  * The profile list comes from the question bank, so 11, 50 or 150 profiles all work (docs/REWARDS_AND_QUALITY_SCORE.md).
  */
-import { PROFILES } from './engine.js';
+import { PROFILES, PROFILE_BY_SLUG } from './engine.js';
 
 const cfg = () => (typeof window !== 'undefined' && window.MHO_CONFIG) || {};
 
@@ -70,20 +70,42 @@ export const seenTotalsOf = (completed, seen = {}) => sumOf(completedSlugs(compl
 export const pendingRewards = (completed, seen = {}) => completedSlugs(completed).filter((s) => !seen[s]);
 export const maxOf = () => sumOf(orderedSlugs());
 
+/* PRIMARY profiles (basic, financial, educational, professional) are answered first; all other profiles open
+   TOGETHER once every primary profile is complete. The member area passes the primary profiles by their database
+   name in MHO_CONFIG.primary (backend lib/primary.js, an admin can change them). */
+const DEFAULT_PRIMARY = ['basic profile', 'financial profile', 'educational profile', 'professional profile'];
+const normName = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+export function isPrimary(slug) {
+  const l = (Array.isArray(cfg().primary) && cfg().primary.length ? cfg().primary : DEFAULT_PRIMARY).map(normName);
+  return l.includes(normName(PROFILE_BY_SLUG[slug]?.name)) || l.includes(normName(slug));
+}
+/** primary profiles in display order, the others, and whether every primary profile is complete */
+export function gateOf(completed = {}) {
+  const items = orderedSlugs();
+  const primary = items.filter(isPrimary);
+  const others = items.filter((s) => !isPrimary(s));
+  const primaryDone = primary.every((s) => completed[s]);
+  return { primary, others, primaryDone, primaryLeft: primary.filter((s) => !completed[s]), locked: (s) => !primaryDone && !isPrimary(s) && !completed[s] };
+}
+
 /** progress summary used by the hero, the genome and the cards */
 export function progressOf(completed = {}) {
   const items = orderedSlugs();
+  const g = gateOf(completed);
   const done = items.filter((s) => completed[s]);
+  // the next profile to answer: a primary one first; a locked profile is never "next"
   const todo = items.filter((s) => !completed[s]);
+  const next = todo.filter((s) => !g.locked(s)).sort((a, b) => Number(!isPrimary(a)) - Number(!isPrimary(b)))[0] || null;
   const max = sumOf(items);
   const got = sumOf(done);
   return {
     items,
+    gate: g,
     done: done.length,
     total: items.length,
     todo,
-    next: todo[0] || null,
-    allDone: !todo.length,
+    next,
+    allDone: done.length === items.length,
     pct: items.length ? done.length / items.length : 0,
     left: { pts: max.pts - got.pts, qs: max.qs - got.qs },
   };
