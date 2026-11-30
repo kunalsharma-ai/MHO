@@ -31,7 +31,7 @@ function OverlayFallback() {
  */
 function Shell({ userName }) {
   const { state, dispatch } = useStore();
-  const { t } = useI18n();
+  const { t, p } = useI18n();
   // first render must equal the pre-rendered HTML (nothing completed, no name) → real data right after mount
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -94,6 +94,9 @@ function Shell({ userName }) {
 
   useEffect(() => { applyTheme(state.lang, state.theme); }, [state.lang, state.theme]);
 
+  useEffect(() => {
+    if (mounted && route.kind === 'profile' && pr.gate.locked(route.slug)) { go(''); toast(t('lockedToast', { list: pr.gate.primaryLeft.map((x) => p(x)).join(', ') }), 'info', '\u{1F512}'); }
+  }, [mounted, route.kind, route.slug, pr]); // eslint-disable-line react-hooks/exhaustive-deps
   const overlay = route.kind !== 'home';
   useEffect(() => {
     lockScroll(overlay);
@@ -104,10 +107,12 @@ function Shell({ userName }) {
   const goRewards = useCallback(() => document.getElementById('rewards')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), []);
   const openItem = useCallback((slug, mode = 'run', at) => {
     if (!slug) { goRewards(); return; }
+    // a profile that opens only after the primary profiles (lib/rewards.js gateOf): say which ones are missing
+    if (pr.gate.locked(slug)) { toast(t('lockedToast', { list: pr.gate.primaryLeft.map((x) => p(x)).join(', ') }), 'info', '\u{1F512}'); go(''); return; }
     dispatch({ type: 'started', slug });
     if (mode === 'review') go(`review/${slug}`);
     else go(`profile/${slug}${at ? `/edit/${encodeURIComponent(at)}` : ''}`);
-  }, [dispatch, goRewards]);
+  }, [dispatch, goRewards, pr, t, p]);
   const close = useCallback(() => go(''), []);
 
 

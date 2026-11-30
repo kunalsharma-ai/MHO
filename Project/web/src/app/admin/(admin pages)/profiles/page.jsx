@@ -220,6 +220,9 @@ export default function () {
   );
 }
 
+// the profiles that are primary unless an admin changes it (keep in step with backend lib/primary.js)
+const PRIMARY_NAMES = ["basic profile", "financial profile", "educational profile", "professional profile", "screener"];
+
 function CreateOrEditProfile({ profileID = null, close }) {
   const id = React.useId();
   const id2 = React.useId();
@@ -238,6 +241,7 @@ function CreateOrEditProfile({ profileID = null, close }) {
       description: "",
       link: "",
       pages: [],
+      primary: false,
     },
   });
 
@@ -253,7 +257,9 @@ function CreateOrEditProfile({ profileID = null, close }) {
     if (!profileID) return;
     api.get(`${endpoint}/${profileID}`).then((resp) => {
       if (resp.status === "success") {
-        form.reset(resp.data);
+        // a profile without the flag is primary by its name (backend lib/primary.js)
+        const primary = typeof resp.data?.primary === "boolean" ? resp.data.primary : PRIMARY_NAMES.includes(String(resp.data?.name || "").replace(/\s+/g, " ").trim().toLowerCase());
+        form.reset({ ...resp.data, primary, points: resp.data?.points ?? "" });
       }
     });
   }, [profileID]);
@@ -308,6 +314,19 @@ function CreateOrEditProfile({ profileID = null, close }) {
           {...form.register("icon")}
           label="Profile Icon"
         />
+        <Form.Input
+          control={control}
+          {...form.register("points")}
+          type="number"
+          label="Points when completed (empty = 50, HCP 70)"
+        />
+        <Grid size={12}>
+          <Form.Switch
+            control={control}
+            {...form.register("primary")}
+            label="Primary profile (answered first; all other profiles open once every primary profile is complete)"
+          />
+        </Grid>
         <Grid size={12}>
           <Form.Select
             control={control}

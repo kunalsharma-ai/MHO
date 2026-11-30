@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { segmentFor } from "./segments.js";
+import { isPrimary, defaultProfilePoints } from "./primary.js";
 // What each profile questionnaire actually asks (generated from the section packages by
 // sections/tools/export-completion-rules.mjs): questions moved between profiles, duplicates no longer asked,
 // follow-ups that open on a specific answer, optional questions. Without it a finished profile never reaches 100%.
@@ -117,8 +118,10 @@ export async function profileStatus(user) {
             answered,
             total,
             percent,
-            // points the member is credited when the section is complete (lib/points.js); 50 unless the admin set others
-            points: Number(p.points) > 0 ? Number(p.points) : 50,
+            // primary profiles come first; the others open together once every primary profile is complete
+            primary: isPrimary(p),
+            // points the member is credited when the section is complete (lib/points.js); 50 (HCP 70) unless the admin set others
+            points: Number(p.points) > 0 ? Number(p.points) : defaultProfilePoints(p.category || user.category),
             status: total && answered === total ? "complete" : answered > 0 ? "in-progress" : "not-started",
             missing: names.filter((n) => !done(n)).slice(0, 5).map((n) => qBy[n]?.label || n),
             // nothing applies YET because an earlier answer (e.g. the caregiving role) is still missing: keep the
@@ -126,6 +129,8 @@ export async function profileStatus(user) {
             waiting: total === 0 && all.some((n) => { const g = gateOf(n); return g && !filled(ans[g]); }),
         };
     }).filter((s) => s.total > 0 || s.waiting).map(({ waiting, ...s }) => s);
+    const primaryDone = sections.filter((s) => s.primary).every((s) => s.status === "complete");
+    for (const s of sections) s.locked = !s.primary && !primaryDone && s.status !== "complete";
     const totalQ = sections.reduce((a, s) => a + s.total, 0);
     const doneQ = sections.reduce((a, s) => a + s.answered, 0);
     return {
@@ -133,6 +138,8 @@ export async function profileStatus(user) {
         overall: totalQ ? Math.round((doneQ / totalQ) * 100) : 0,
         completed: sections.filter((s) => s.status === "complete").length,
         total: sections.length,
+        // every primary profile is complete, so all other profiles are open
+        primaryDone,
         sections,
         state: doneQ === 0 ? "not-started" : doneQ === totalQ ? "complete" : "in-progress",
     };

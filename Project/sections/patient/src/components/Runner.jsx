@@ -73,7 +73,7 @@ export default function Runner({ survey, profileId, mode, startAt, answers, meta
       store.markCompleted(profile.id);
       setNextItem(nextAfter ? nextAfter(profile.id, store.get().meta) : null);
       if (first) {
-        window.dispatchEvent(new CustomEvent('mho:complete', { detail: { id: profile.id, kind: profile.chapter === 'you' ? 'profile' : 'survey' } }));
+        window.dispatchEvent(new CustomEvent('mho:complete', { detail: { id: profile.id, kind: kindOf(profile.id) } }));
       }
       submitProfile({
         profile: profile.id,

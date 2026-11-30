@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "npm install ; nodemon app/server.js",
     "start": "npm install && node app/server.js",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "mail:check": "node scripts/mail-check.mjs"
   },
   "keywords": [
     "express",

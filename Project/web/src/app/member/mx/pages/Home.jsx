@@ -13,7 +13,6 @@ import { levelOf, earnedOf, badgesOf, calendarOf, monthOf } from "../engage";
 import { buildInbox, useSeen } from "../messages";
 import Scene3D from "../Scene3D";
 import { sectionArt } from "../art";
-import { ResearchConsole, CircleOfCare, JourneyPath } from "./Signature";
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 const TAGLINE = {
@@ -215,7 +214,6 @@ function LatestMessages() {
 }
 
 /* Each panel gets its own centrepiece and its own arrangement of the same real cards (see panels.css). */
-const SIGNATURE = { hcp: ResearchConsole, caregiver: CircleOfCare, patient: JourneyPath };
 const ORDER = {
   hcp: ["quality", "level", "vault", "cal", "quests", "badges", "msgs", "invite", "streak"],
   caregiver: ["quests", "streak", "level", "vault", "badges", "cal", "quality", "msgs", "invite"],
@@ -228,13 +226,11 @@ const CARDS = {
 
 export default function Home() {
   const { dash, panel } = useMx();
-  const Sig = SIGNATURE[panel] || JourneyPath;
   const order = ORDER[panel] || ORDER.patient;
   return (
     <>
       <Hero />
       {dash.error && <div className="mx-alert bad" role="alert"><Icon name="alert" size={18} />We could not load your dashboard just now. Your data is safe; please refresh the page in a moment.</div>}
-      <Sig />
       <div className={`mx-dash d-${panel}`} data-tour="stats">
         {order.map((k, i) => {
           const C = CARDS[k];

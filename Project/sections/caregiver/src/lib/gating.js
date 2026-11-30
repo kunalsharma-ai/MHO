@@ -1,23 +1,25 @@
 /**
- * Profiles first, then surveys — one at a time.
+ * Primary profiles first, then every other profile at once.
  *
- *   PROFILES = every item in the "About You" chapter (see PROFILE_CHAPTERS in rewards.js).
- *   SURVEYS  = every other item (health, research, additional details …).
+ *   PROFILES = the primary profiles (isPrimaryItem in rewards.js: caregiving role, basic, financial, educational,
+ *              professional, or what the member area passes in MHO_CONFIG.primary).
+ *   SURVEYS  = every other item (profile surveys: health, lifestyle, preferences …).
  *
- *   1. All surveys stay LOCKED until every profile is complete.
- *   2. Then surveys unlock ONE BY ONE in their order: the next one opens only when the one before it is done.
+ *   1. All profile surveys stay LOCKED until every primary profile is complete.
+ *   2. Then they ALL open together (MHO_CONFIG.unlock = 'sequential' brings back one at a time).
  *
  * Pure function — used by the dashboard, the Circle of Care, deep links and the completion screen.
  * Completed = meta.completed[id] (a chapter that was completed stays completed even if new follow-up
  * questions appear later, so editing never re-locks anything).
  */
-import { isProfileChapter, itemsOf } from './rewards.js';
+import { isPrimaryItem, itemsOf, unlockMode } from './rewards.js';
 
 export function gate(survey, meta) {
   const items = itemsOf(survey);
   const done = (id) => !!meta?.completed?.[id];
-  const profiles = items.filter((p) => isProfileChapter(p.chapter));
-  const surveys = items.filter((p) => !isProfileChapter(p.chapter));
+  const profiles = items.filter((p) => isPrimaryItem(p));
+  const surveys = items.filter((p) => !isPrimaryItem(p));
+  const seq = unlockMode() === 'sequential';
   const profDone = profiles.filter((p) => done(p.id)).length;
   const profilesComplete = profDone === profiles.length;
   const lock = {}; // id → null (open) | 'profiles' | 'sequence'
@@ -26,6 +28,7 @@ export function gate(survey, meta) {
   for (const s of surveys) {
     if (!profilesComplete) lock[s.id] = 'profiles';
     else if (done(s.id)) lock[s.id] = null;
+    else if (!seq) { lock[s.id] = null; if (!current) current = s.id; }
     else if (!current) { lock[s.id] = null; current = s.id; }
     else lock[s.id] = 'sequence';
   }

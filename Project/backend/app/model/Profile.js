@@ -20,6 +20,16 @@ export default mongooseModel(
             type: String,
         },
         pages:[],
+        // primary profiles (basic, financial, educational, professional) are answered first; once all of them are
+        // complete every other profile of the panel opens at the same time (lib/primary.js). Unset = by name.
+        primary: {
+            type: Boolean,
+        },
+        // points credited when the member completes this profile (lib/points.js); unset = the panel default
+        points: {
+            type: Number,
+            min: 0,
+        },
         category: {
             type: String,
             required: true,

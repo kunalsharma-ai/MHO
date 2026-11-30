@@ -4,7 +4,7 @@ import { sound } from '../lib/sound.js';
 import { flyToken } from '../lib/tokenflight.js';
 import {
   LEVELS, levelIndex, levelOf, nextLevelOf, levelProgress, rewardOf, rules, usd, nextCashOf,
-  seenTotalsOf, pendingRewards, markRewardSeen, maxOf, isProfileChapter,
+  seenTotalsOf, pendingRewards, markRewardSeen, maxOf, isPrimaryItem,
 } from '../lib/rewards.js';
 import { HEART_PATH } from './Brand.jsx';
 import RollNumber from './RollNumber.jsx';
@@ -32,8 +32,8 @@ function orbitLayout(items) {
   const d = n <= 16 ? 12 : n <= 32 ? 9.5 : n <= 64 ? 7 : n <= 110 ? 5.2 : 4.2; // bead diameter, % of stage
   const gap = 1.8;
   const maxR = 50 - d / 2 - 1;
-  const prof = items.filter((p) => isProfileChapter(p.chapter));
-  const surv = items.filter((p) => !isProfileChapter(p.chapter));
+  const prof = items.filter((p) => isPrimaryItem(p));
+  const surv = items.filter((p) => !isPrimaryItem(p));
   const rings = [];
   let r = 25;
   const place = (list) => {

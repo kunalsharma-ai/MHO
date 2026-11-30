@@ -16,9 +16,33 @@ export const rules = () => {
 export const POINTS_PER_PROFILE = 50;
 export const QUALITY_PER_PROFILE = 1;
 
-/** chapters whose items are PROFILES (must be completed first); every other chapter holds SURVEYS */
+/** chapters whose items were PROFILES before primary profiles (kept for older callers) */
 export const PROFILE_CHAPTERS = ['you'];
 export const isProfileChapter = (chapter) => PROFILE_CHAPTERS.includes(chapter);
+
+/* PRIMARY profiles are answered first; every other item (a profile survey) opens once ALL primary profiles are
+   complete, all at the same time. The member area passes the primary profiles by their database name in
+   MHO_CONFIG.primary (backend lib/primary.js, an admin can change them). The caregiving role ("screener") is primary
+   by default because the caregiver questions depend on it. SOURCE_OF is the database profile behind each item. */
+const DEFAULT_PRIMARY = ['screener', 'basic profile', 'financial profile', 'educational profile', 'professional profile'];
+const SOURCE_OF = {
+  'care-role': 'screener', basic: 'basic profile', education: 'educational profile', professional: 'professional profile',
+  health: 'personal health profile', insurance: 'health insurance profile', food: 'food and lifestyle', fitness: 'sports and physical fitness',
+  tech: 'technology and survey participation', survey: 'survey participation and reward preferences profile', social: 'social media and reward reclaim',
+};
+const normName = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+const primaryNames = () => {
+  const l = typeof window !== 'undefined' && window.MHO_CONFIG && window.MHO_CONFIG.primary;
+  return (Array.isArray(l) && l.length ? l : DEFAULT_PRIMARY).map(normName);
+};
+/** is this item (or item id) a primary profile? */
+export const isPrimaryItem = (p) => {
+  const id = typeof p === 'string' ? p : p?.id;
+  const l = primaryNames();
+  return l.includes(normName((typeof p === 'object' && p?.source) || SOURCE_OF[id] || id)) || l.includes(normName(id));
+};
+/** 'all': every profile survey opens together once the primary profiles are done (default) · 'sequential': one at a time */
+export const unlockMode = () => (typeof window !== 'undefined' && window.MHO_CONFIG && window.MHO_CONFIG.unlock === 'sequential' ? 'sequential' : 'all');
 
 export const ITEMS = [
   { id: 'care-role', chapter: 'you', title: 'Your Caregiving Role', emoji: '🤝', palette: ['#D7263D', '#FF8A3D', '#FFE0B8'] },
@@ -45,7 +69,7 @@ export function registerItems(profiles) {
   if (profiles?.length) liveChapters = Object.fromEntries(profiles.map((p) => [p.id, p.chapter]));
 }
 const chapterOf = (id) => (liveChapters && liveChapters[id]) || CHAPTER_OF[id];
-export const isProfileId = (id) => isProfileChapter(chapterOf(id));
+export const isProfileId = (id) => isPrimaryItem(id);
 
 let itemPoints = {};
 let paidPoints = {};
