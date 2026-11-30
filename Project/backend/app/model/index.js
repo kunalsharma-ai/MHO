@@ -26,3 +26,4 @@ export { default as GuardianLink } from "./GuardianLink.js";
 export { default as AnswerAudit } from "./AnswerAudit.js";
 export { default as IntegratedApp } from "./IntegratedApp.js";
 export { default as Tombstone } from "./Tombstone.js";
+export { default as QuestionVersion } from "./QuestionVersion.js";

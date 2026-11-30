@@ -62,7 +62,12 @@ export default mongooseModel(
         size: {
             type: String,
             default: "6"
-        }
+        },
+        // MADP super admin console (question bank editor): subject for the teen guardrails, who answers it on a teen
+        // profile, and wording per language other than English ({ hi: { label, description } })
+        topic: { type: String, trim: true, lowercase: true },
+        answeredBy: { type: String, enum: ["teen", "parent", "both"] },
+        translations: { type: mongoose.Schema.Types.Mixed, default: undefined },
     },
     [
         [

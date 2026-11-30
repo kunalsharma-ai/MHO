@@ -13,6 +13,7 @@ import {
     fsLogger,
     eventStream
 } from "../utils/index.js";
+const jsonBody = express.json();
 
 (async () => {
     const env = {
@@ -39,7 +40,8 @@ import {
                 allowedHeaders: ["Content-Type", "Authorization", "test"],
                 methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
             }),
-            express.json(),
+            // The MADP admin API (/api/v1/admin) reads its own JSON with a larger limit: question bank files are several MB.
+            (req, res, next) => (req.path.startsWith("/api/v1/admin/") ? next() : jsonBody(req, res, next)),
             express.urlencoded({
                 extended: true
             }),

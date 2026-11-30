@@ -36,6 +36,8 @@ export default mongooseModel(
             trim: true,
             lowercase: true
         },
+        // MADP super admin console: about how many minutes the profile takes (set on the Profiles screen)
+        estimatedMinutes: { type: Number, default: null, min: 1 },
     },
     [
         [
