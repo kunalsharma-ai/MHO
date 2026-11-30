@@ -59,6 +59,13 @@ const sidebarItems = [
     link: "/admin/category",
     hasNotification: false,
   },
+  {
+    // integrated applications: make the API token MADP connects with
+    icon: "icon-key",
+    label: "Apps",
+    link: "/admin/apps",
+    hasNotification: false,
+  },
 ];
 export default function AdminSidebar({ children }) {
   const router = useRouter();

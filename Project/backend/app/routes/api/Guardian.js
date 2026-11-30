@@ -111,6 +111,10 @@ router.post("/invite", limits.token, wrap(async (req, res) => {
     ok(res, "", { teenFirstName: inv.minor.name?.first || "", terms: inv.terms, termsMessage: inv.termsMessage, termsReady: inv.terms.length > 0 });
 }));
 
+// The parent's decision is part of the teen's member record for MADP (GET /api/v1/changes/members reads it from the
+// link), so the teen's record is marked changed and the next sync picks the decision up.
+const touchMember = (id) => User.updateOne({ _id: id }, { $set: { updatedAt: new Date() } }, { timestamps: false }).catch(() => {});
+
 router.post("/invite/approve", limits.token, wrap(async (req, res) => {
     const inv = await openInvite(req, res);
     if (!inv) return;
@@ -124,6 +128,7 @@ router.post("/invite/approve", limits.token, wrap(async (req, res) => {
         { $set: { status: "approved", parent: req.user._id, decidedAt: new Date(), decidedFrom: ipHash(clientIp(req)), tokenHash: null, accepted: inv.terms.filter((t) => accepted.has(t.name)) } }
     );
     if (r.modifiedCount !== 1) return fail(res, 410, "LINK_USED", LINK_TEXT.used);
+    await touchMember(inv.minor._id);
     ok(res, `You’ve approved ${inv.minor.name?.first || "your teen"}’s account. You can now see and answer their profile questions from your account.`, { teen: { id: String(inv.minor._id), firstName: inv.minor.name?.first || "" } });
 }));
 
@@ -132,6 +137,7 @@ router.post("/invite/decline", limits.token, wrap(async (req, res) => {
     if (!inv) return;
     const r = await GuardianLink.updateOne({ _id: inv.link._id, status: "pending", tokenHash: inv.link.tokenHash }, { $set: { status: "declined", decidedAt: new Date(), decidedFrom: ipHash(clientIp(req)), tokenHash: null } });
     if (r.modifiedCount !== 1) return fail(res, 410, "LINK_USED", LINK_TEXT.used);
+    await touchMember(inv.minor._id);
     ok(res, "You’ve declined. The account stays unapproved and is not linked to you.");
 }));
 

@@ -53,7 +53,9 @@ export default mongooseModel(
             {
                 unique: true
             }
-        ]
+        ],
+        // MADP changes feed (GET /api/v1/changes/answers) pages by (origin, updatedAt, _id)
+        [{ origin: 1, updatedAt: 1, _id: 1 }]
     ],
     {
         virtuals: {

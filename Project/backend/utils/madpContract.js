@@ -1,0 +1,37 @@
+// MADP Panel API Contract discovery (docs/PANEL_API_CONTRACT.md in kunalsharma-ai/MADP).
+// GET /api/v1/contract tells MADP which contract version this backend speaks and which capabilities it serves, so
+// MADP only calls those. It holds no personal data. Admin or integrated-app token only, like the changes feeds.
+export const CONTRACT = "madp-panel-api";
+export const CONTRACT_VERSION = "1.2.0";
+
+// What this backend serves for every tenant (routes/api/Question.js, Option.js, Profile.js, User.js, Changes.js).
+// No admin.* capability: the super admin console's /api/v1/admin routes are not served here (they answer 404
+// capability_not_supported), so MADP shows "MHO does not offer <feature>" instead of calling them.
+export const CAPABILITIES = [
+    "contract.discovery",
+    "questions.read",
+    "options.read",
+    "questionnaires.read",
+    "members.read",
+    "answers.read",
+    "changes.members",
+    "changes.answers",
+    "changes.deletions",
+    "changes.rewards",
+    "changes.responses",
+    // MyHealthOpinions answers are health data (special category) on every tenant of this backend
+    "special_category"
+];
+
+/** The discovery answer for one tenant (the request's Host, as everywhere else on this backend). */
+export function discoveryFor(origin, env = process.env) {
+    const host = String(origin || "").toLowerCase();
+    return {
+        contract: CONTRACT,
+        version: CONTRACT_VERSION,
+        implementation: { name: "mho-backend", version: env.GIT_SHA || "unknown" },
+        brands: [{ origin: host, name: "MyHealthOpinions" }],
+        capabilities: [...CAPABILITIES],
+        limits: { maxPageSize: 500 }
+    };
+}
