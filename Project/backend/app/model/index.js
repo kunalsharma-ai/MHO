@@ -24,3 +24,5 @@ export { default as CaptchaChallenge } from "./CaptchaChallenge.js";
 export { default as ContentPage } from "./ContentPage.js";
 export { default as GuardianLink } from "./GuardianLink.js";
 export { default as AnswerAudit } from "./AnswerAudit.js";
+export { default as IntegratedApp } from "./IntegratedApp.js";
+export { default as Tombstone } from "./Tombstone.js";

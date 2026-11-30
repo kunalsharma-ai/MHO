@@ -6,6 +6,7 @@ Date.prototype.isMinor = function (cn = "IN") {
 }
 
 import express from "express";
+import mongoose from "mongoose";
 import {
     HttpError
 } from "express-web-tools"
@@ -31,11 +32,17 @@ import {
 import { lockedFor, fail, clear, norm } from "../../../utils/throttle.js";
 import { createCaptcha, requireCaptcha } from "../../../utils/captcha.js";
 import { limit } from "../../../utils/security.js";
-import { User as UserModel } from "../../model/index.js";
+import { User as UserModel, Tombstone } from "../../model/index.js";
+import appsRouter from "./Apps.js";
+import { selfOrAdmin } from "../../../utils/access.js";
 
 // What a visitor may never set when registering (role, verification, status, points...): an admin role from the
 // sign-up form would have made the visitor an admin.
 const REGISTER_BLOCKED = ["password", "fullName", "age", "role", "isVerified", "memberStatus", "qualityScore", "isActive", "isDeleted", "origin", "_id", "createdAt", "updatedAt", "created", "updated", "deleted", "points", "balance", "respondentID", "registrationStatus", "data_mode", "adultMove", "sortOrder", "expert", "adminNote"];
+
+// MADP's deletions feed (GET /api/v1/changes/deletions): a member deleted for good, or all their answers removed,
+// leaves a tombstone with the member's id only, so MADP removes them too.
+const tombstone = (kind, user) => Tombstone.create({ kind, user: String(user._id ?? user), origin: user.origin });
 
 const router = express.Router();
 router
@@ -234,6 +241,10 @@ router
         async req => {
             const message = "Refreshed Respondent, All Records other than registration details removed.";
             const data = await userController.refreshUser(req.body);
+            const member = mongoose.isValidObjectId(String(req.body?.user || ""))
+                ? await UserModel.findOne({ _id: req.body.user, origin: req.origin }).select("origin").lean()
+                : null;
+            if (member) await tombstone("answers", member);
             eventStream.emitEvent("admin-user-cleanup", { user: data, admin: req.user })
             return { message, data }
         },
@@ -301,6 +312,24 @@ router
         },
         userController
     ))
+// integrated applications (MADP) and their API tokens. Mounted before /:id, which would read "apps" as a member id:
+// that was why the admin page /admin/apps could not list apps or make a token.
+router.use("/apps", appsRouter);
+
+// A member's profile answers keyed by question name (MADP Panel API Contract: GET /api/v1/user/{id}/profile, used
+// for the full import). The member themselves or an admin / integrated app. Answers only, no account details.
+router.get("/:id/profile", selfOrAdmin("id"), expressRoute(
+    async req => {
+        if (!mongoose.isValidObjectId(String(req.params.id))) throw new HttpError(404, "Member not found");
+        const member = await UserModel.findOne({ _id: req.params.id, origin: req.origin }).select("_id").lean();
+        if (!member) throw new HttpError(404, "Member not found");
+        answerController.request = req;
+        const data = await answerController.getAnswers({ user: String(req.params.id) });
+        return { message: "", data };
+    },
+    userController
+))
+
 router
     .route('/:id')
     .get(
@@ -385,6 +414,7 @@ router
                 // delete single entry
                 let message = "";
                 let data = await userController.delete(req.params.id)
+                if (data) await tombstone("member", data);
                 eventStream.emitEvent("admin-user-deleted", { user: data, admin: req.user });
                 return { message, data };
             },

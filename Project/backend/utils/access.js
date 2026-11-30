@@ -10,6 +10,11 @@ import { User as userModel } from "../app/model/index.js";
 
 export const ADMIN_ROLES = ["administrator", "admin", "superadmin", "root"];
 
+// an integrated application's token (/admin/apps) is an admin credential; members are read fresh from the database
+async function roleFor(req) {
+    if (req.appClient) return "root";
+    return roleOf(req.user?._id);
+}
 async function roleOf(id) {
     const u = await userModel.findById(id).select("+role").lean();
     return u?.role || "";
@@ -18,7 +23,7 @@ async function roleOf(id) {
 export function requireMember(req, res, next) {
     return isAuthenticated(req, res, async () => {
         try {
-            req.isAdmin = ADMIN_ROLES.includes(String(await roleOf(req.user?._id)).toLowerCase());
+            req.isAdmin = ADMIN_ROLES.includes(String(await roleFor(req)).toLowerCase());
         } catch (e) { req.isAdmin = false; }
         return next();
     });
@@ -29,7 +34,7 @@ const deny = (res, status, message) => res.status(status).json({ status: "error"
 export function requireAdmin(req, res, next) {
     return isAuthenticated(req, res, async () => {
         try {
-            const role = await roleOf(req.user?._id);
+            const role = await roleFor(req);
             if (!ADMIN_ROLES.includes(String(role).toLowerCase())) return deny(res, 403, "Forbidden");
             req.user.role = role;
             req.isAdmin = true;
@@ -44,7 +49,7 @@ export function selfOrAdmin(param = "id") {
     return (req, res, next) => isAuthenticated(req, res, async () => {
         try {
             if (String(req.user?._id) === String(req.params[param])) { req.isSelf = true; return next(); }
-            const role = await roleOf(req.user?._id);
+            const role = await roleFor(req);
             if (!ADMIN_ROLES.includes(String(role).toLowerCase())) return deny(res, 403, "Forbidden");
             req.isAdmin = true;
             return next();

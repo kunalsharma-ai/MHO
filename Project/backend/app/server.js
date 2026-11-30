@@ -37,7 +37,7 @@ import {
                 ],
                 credentials: true,
                 allowedHeaders: ["Content-Type", "Authorization", "test"],
-                methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+                methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
             }),
             express.json(),
             express.urlencoded({
@@ -48,16 +48,15 @@ import {
             setOrigin,
             routes
         ])
-        .use(expressRoute(
-            async (req) => {
-                eventStream.emitEvent("server-fallback", {
-                    headers: req.headers,
-                    message: "Fallback route called"
-                })
-                return { message: "Fallback route", status: "error" }
-            },
-            {}
-        ))
+        // Unknown route: a real 404 with the usual error answer (it used to answer 200, which MADP and the site read as
+        // success).
+        .use((req, res) => {
+            eventStream.emitEvent("server-fallback", {
+                headers: req.headers,
+                message: "Fallback route called"
+            })
+            return res.status(404).json({ status: "error", message: "Not found", data: [] })
+        })
         .listen(env.port, () => {
             eventStream.emitEvent("server-started", { port: env.port });
         })

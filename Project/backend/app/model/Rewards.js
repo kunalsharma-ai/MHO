@@ -31,7 +31,9 @@ export default mongooseModel(
             {
                 unique: 1
             }
-        ]
+        ],
+        // MADP changes feed pages by (origin, updatedAt, _id)
+        [{ origin: 1, updatedAt: 1, _id: 1 }]
     ],
     {
         static: {
