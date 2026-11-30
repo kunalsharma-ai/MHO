@@ -120,7 +120,8 @@ if (!MONGO) {
         assert.deepEqual(d.brands.map((b) => b.origin), [MHO]);
         for (const c of ["contract.discovery", "questions.read", "options.read", "questionnaires.read", "changes.members", "changes.answers", "changes.deletions", "special_category"])
             assert.ok(d.capabilities.includes(c), c);
-        assert.ok(!d.capabilities.some((c) => c.startsWith("admin.")));
+        // the console's members, question bank and profiles (app/admin), and no other admin feature
+        assert.deepEqual(d.capabilities.filter((c) => c.startsWith("admin.")), ["admin.members", "admin.question_bank", "admin.profiles"]);
         assert.equal((await call("GET", "/api/v1/contract", { token: memberToken })).status, 403, "a member token fails loudly");
     });
 
@@ -185,10 +186,12 @@ if (!MONGO) {
         assert.deepEqual(r.json.data.items.map((t) => [t.kind, t.user]).sort(), [["answers", String(member._id)], ["member", String(gone._id)]]);
     });
 
-    test("switching the app off stops its token; admin routes answer a clear 404", async () => {
+    test("the app token runs the console's admin routes; switching the app off stops its token", async () => {
         const a = await call("GET", "/api/v1/admin/members", { token: appToken });
-        assert.equal(a.status, 404);
-        assert.equal(a.json.code, "capability_not_supported");
+        assert.equal(a.status, 200);
+        assert.equal(a.json.status, "success");
+        // an admin feature this panel does not serve gets a clear 404
+        assert.equal((await call("GET", "/api/v1/admin/tickets", { token: appToken })).status, 404);
         const [{ _id }] = (await call("GET", "/api/v1/user/apps", { token: adminToken })).json.data;
         await call("PATCH", "/api/v1/user/apps", { token: adminToken, body: { _id, isActive: false } });
         assert.equal((await call("GET", "/api/v1/changes/members", { token: appToken })).status, 401);

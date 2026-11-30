@@ -30,6 +30,7 @@ import meJourneyRouter from "./api/MeJourney.js";
 import guardianRouter from "./api/Guardian.js";
 import changesRouter from "./api/Changes.js";
 import contractRouter from "./api/Contract.js";
+import adminRouter from "../admin/routes.js";
 const router = express.Router();
 router
     // every answer gets the browser security headers; member routes run in their own request context (so two
@@ -65,15 +66,9 @@ router
     // MADP (the audience platform) reads MHO through the Panel API Contract with an integrated-app token made on
     // /admin/apps: discovery, and the changed-since feeds. Admin and app tokens only.
     .use("/api/v1/contract", contractRouter)
+    // MADP super admin console: members, question bank and profiles of this brand (admin/routes.js). Admin or app token.
+    .use("/api/v1/admin", adminRouter)
     .use("/api/v1/changes", changesRouter)
-    // The super admin console's routes (/api/v1/admin/*) are not served by this backend. Discovery declares no admin
-    // capability; a call that comes anyway gets a clear 404 instead of the fallback route's 200.
-    .use("/api/v1/admin", (req, res) => res.status(404).json({
-        status: "error",
-        code: "capability_not_supported",
-        message: "MyHealthOpinions does not offer this admin feature to MADP yet",
-        data: []
-    }))
 
 
 // router

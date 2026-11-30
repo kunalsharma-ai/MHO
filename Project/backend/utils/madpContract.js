@@ -5,8 +5,8 @@ export const CONTRACT = "madp-panel-api";
 export const CONTRACT_VERSION = "1.2.0";
 
 // What this backend serves for every tenant (routes/api/Question.js, Option.js, Profile.js, User.js, Changes.js).
-// No admin.* capability: the super admin console's /api/v1/admin routes are not served here (they answer 404
-// capability_not_supported), so MADP shows "MHO does not offer <feature>" instead of calling them.
+// Plus the super admin console's members, question bank and profiles (app/admin/routes.js, token sign-in). Other
+// admin.* features are not served here, so MADP shows "MHO does not offer <feature>" instead of calling them.
 export const CAPABILITIES = [
     "contract.discovery",
     "questions.read",
@@ -19,6 +19,10 @@ export const CAPABILITIES = [
     "changes.deletions",
     "changes.rewards",
     "changes.responses",
+    // MADP super admin console (app/admin/routes.js): members, question bank and profiles
+    "admin.members",
+    "admin.question_bank",
+    "admin.profiles",
     // MyHealthOpinions answers are health data (special category) on every tenant of this backend
     "special_category"
 ];
