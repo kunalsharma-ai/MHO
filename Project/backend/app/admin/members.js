@@ -154,17 +154,23 @@ async function load(origin, id) {
     return u;
 }
 
-/** Points ledger: credited rewards and completed surveys, newest first (this panel has no holds: all are cleared). */
-async function ledgerEntries(u, origin) {
-    const [rewards, responses] = await Promise.all([
-        Reward.collection.find({ user: u._id, origin, isDeleted: { $ne: true } }).sort({ createdAt: -1 }).limit(1000).toArray(),
-        Response.collection.find({ user: u._id, origin, status: "complete", isDeleted: { $ne: true } }).sort({ createdAt: -1 }).limit(1000).toArray(),
-    ]);
-    const list = [
-        ...rewards.map((r) => ({ id: String(r._id), source: "reward", type: String(r.category || "bonus").toLowerCase(), name: r.title || r.name || "", ref: r.remarks || "", points: Number(r.points) || 0, at: r.createdAt || null, status: Number(r.points) < 0 ? "spent" : "cleared" })),
-        ...responses.filter((r) => Number(r.points)).map((r) => ({ id: String(r._id), source: "survey", type: "survey", name: r?.survey?.name || r?.survey?.slug || "", ref: r?.survey?.slug || "", points: Number(r.points) || 0, at: r.updatedAt || r.createdAt || null, status: "cleared" })),
-    ];
-    return list.sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0));
+/**
+ * Points ledger, newest first, from the Reward ledger the member area reads too (lib/points.js): every survey, profile
+ * and referral credit and every payout is one row there (reward, activity, status Pending | Approved | Rejected).
+ * Approved counts as cleared, Pending as pending; a rejected credit does not count. Payouts are negative rows.
+ * (Before MADP issue #134 this read T2O's fields and counted surveys twice, so MHO members showed wrong points.)
+ */
+const KIND = { Response: "survey", Profile: "profile", Referral: "referral", Adjustment: "adjustment" };
+export async function ledgerEntries(u, origin) {
+    const rows = await Reward.collection.find({ user: u._id, origin, isDeleted: { $ne: true }, status: { $ne: "Rejected" } }).sort({ createdAt: -1 }).limit(2000).toArray();
+    return rows.map((r) => {
+        const points = Number(r.reward) || 0;
+        return {
+            id: String(r._id), source: "reward", type: points < 0 ? "payout" : KIND[r.reference?.source] || "other", name: r.activity || "",
+            ref: r.reference?.id ? String(r.reference.id) : "", points, at: r.createdAt || null,
+            status: points < 0 ? "spent" : r.status === "Pending" ? "pending" : "cleared",
+        };
+    });
 }
 
 export function balances(list) {

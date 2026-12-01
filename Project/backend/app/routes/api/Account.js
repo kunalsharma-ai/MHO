@@ -30,6 +30,7 @@ import { sendSegmentMail, sendParentApprovalMail } from "../../lib/mail.js";
 import { segmentOf, SEGMENTS } from "../../lib/segments.js";
 import { journeyFor } from "../../lib/journey.js";
 import { world, statesOf, stateOf, postalPattern } from "../../lib/world.js";
+import { signupRefusal } from "../../admin/audiences.js";
 
 const router = express.Router();
 
@@ -123,6 +124,9 @@ router.post("/register", limits.register, wrap(async (req, res) => {
         category = await categoryForAge(v.segment, age, req.origin);
     }
     if (!category) return fail(res, 403, "NOT_ELIGIBLE", "Based on your date of birth you’re not eligible to join this panel yet.", { errors: { dob: "You’re not eligible to join this panel yet." } });
+    // segment settings from the MADP console (sign-up open, countries, minimum age; MADP issue #134)
+    const refused = await signupRefusal(req.origin, category, { country: v.country, dob: `${v.dob}T00:00:00Z` });
+    if (refused) return fail(res, 403, "NOT_ELIGIBLE", refused);
 
     const existing = await User.findOne({ mail: v.email, origin: req.origin });
     if (existing) return alreadyRegistered(req, res, existing, v.email);

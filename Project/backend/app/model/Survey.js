@@ -69,6 +69,12 @@ export default mongooseModel(
         },
         link: {
             type: String
+        },
+        // MADP console (issue #134): only members whose quality score is at least this are invited. null = everyone.
+        minQualityScore: {
+            type: Number,
+            default: null,
+            min: 0
         }
     },
     [
