@@ -1,6 +1,7 @@
 import API from "./API.js";
 import { verify } from "./token.js";
 import {User as userModel, IntegratedApp} from "../app/model/index.js"
+import { versionAccepted } from "./appToken.js";
 export default async function isAuthenticated(req, res, next) {
     const authtoken = req.headers.authorization;
 
@@ -39,9 +40,11 @@ export default async function isAuthenticated(req, res, next) {
             const app = await appFor(user);
             if (!app) return res.status(401).json({ status: "error", code: "app_token_revoked", message: "This app token is no longer valid." });
             req.appClient = app;
+            req.tokenClaims = user;
             req.user = { _id: String(app._id), name: { first: app.name, last: "app" }, fullName: `${app.name} app`, role: "root", isApp: true, origin: app.origin };
             return next();
         }
+        req.tokenClaims = user;
         req.user = await getUserDetails(user);
         if (!req.user) {
             return res.status(401).json({ status: "error", message: "Unauthorized [Unknown account]" })
@@ -70,7 +73,7 @@ async function getUserDetails(user) {
 export async function appFor(claims) {
     if (!claims?._id || !claims.app) return null;
     const app = await IntegratedApp.findOne({ _id: claims._id, origin: claims.origin, isDeleted: { $ne: true } }).select("+isActive").lean().catch(() => null);
-    if (!app || app.isActive === false || Number(app.tokenVersion || 0) !== Number(claims.tv)) return null;
+    if (!app || app.isActive === false || !versionAccepted(app, claims.tv)) return null;
     // remember when it was last used (at most once a minute, never blocks the request)
     if (!app.lastUsedAt || Date.now() - new Date(app.lastUsedAt).getTime() > 60000)
         IntegratedApp.updateOne({ _id: app._id }, { $set: { lastUsedAt: new Date() } }).catch(() => {});
