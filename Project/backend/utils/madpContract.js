@@ -5,8 +5,9 @@ export const CONTRACT = "madp-panel-api";
 export const CONTRACT_VERSION = "1.5.0";
 
 // What this backend serves for every tenant (routes/api/Question.js, Option.js, Profile.js, User.js, Changes.js).
-// Plus the super admin console's members, question bank and profiles (app/admin/routes.js, token sign-in). Other
-// admin.* features are not served here, so MADP shows "MHO does not offer <feature>" instead of calling them.
+// Plus the super admin console's members, question bank, profiles, segments and audiences, surveys, points, quality
+// and referrals, ticket desk and Teen Panel (app/admin/routes.js, token sign-in; MADP issue #134). Other admin.*
+// features are not served here, so MADP shows "MHO does not offer <feature>" instead of calling them.
 export const CAPABILITIES = [
     "contract.discovery",
     "questions.read",
@@ -19,10 +20,17 @@ export const CAPABILITIES = [
     "changes.deletions",
     "changes.rewards",
     "changes.responses",
-    // MADP super admin console (app/admin/routes.js): members, question bank and profiles
+    // MADP super admin console (app/admin/routes.js)
     "admin.members",
     "admin.question_bank",
     "admin.profiles",
+    "admin.segments",
+    "admin.audiences",
+    "admin.surveys",
+    "admin.points",
+    "admin.quality",
+    "admin.tickets",
+    "admin.teens",
     // the token MADP calls with: lifetime and renew (app/admin/token.js)
     "admin.token",
     // MyHealthOpinions answers are health data (special category) on every tenant of this backend
