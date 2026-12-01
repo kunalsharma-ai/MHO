@@ -31,6 +31,14 @@ export const CAPABILITIES = [
     "admin.quality",
     "admin.tickets",
     "admin.teens",
+    "admin.experts",
+    "admin.help",
+    "admin.content",
+    "admin.rewards",
+    "admin.draws",
+    "admin.offers",
+    "admin.engagement",
+    "admin.data_requests",
     // the token MADP calls with: lifetime and renew (app/admin/token.js)
     "admin.token",
     // MyHealthOpinions answers are health data (special category) on every tenant of this backend

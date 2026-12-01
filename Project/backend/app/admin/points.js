@@ -86,3 +86,13 @@ export async function decide(origin, id, { decision, note } = {}, actor) {
 export async function listHolds() {
     return [];
 }
+
+/** An approved engagement idea's points (admin/engagement.js): one Approved Reward row per idea (the ledger is unique per reference). */
+export async function creditTask(origin, userId, refId, title, points) {
+    try {
+        await Reward.credit({ user: oid(userId), origin, activity: `Task: ${title}`, reward: points, reference: { id: oid(refId), source: "Task" }, status: "Approved", isActive: true, isDeleted: false });
+    } catch (e) {
+        if (e?.code === 11000 || /already credited/i.test(e?.message || "")) return;
+        throw e;
+    }
+}
