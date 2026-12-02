@@ -18,9 +18,9 @@ function Footer() {
           <span>{t('foot.tag')}</span>
         </div>
         <nav className="foot-links" aria-label="Footer">
-          <a href={links.privacy || 'https://www.myhealthopinions.com/privacy-policy'} rel="noopener">{t('foot.privacy')}</a>
-          <a href={links.terms || 'https://www.myhealthopinions.com/terms-and-conditions'} rel="noopener">{t('foot.terms')}</a>
-          <a href={links.help || 'mailto:support@myhealthopinions.com'}>{t('foot.help')}</a>
+          <a href={links.privacy || '/privacy'} rel="noopener">{t('foot.privacy')}</a>
+          <a href={links.terms || '/terms'} rel="noopener">{t('foot.terms')}</a>
+          <a href={links.help || '/contact'}>{t('foot.help')}</a>
         </nav>
         <p className="foot-copy" suppressHydrationWarning>{t('foot.copy', { year: new Date().getFullYear() })}</p>
       </div>

@@ -168,12 +168,16 @@ export default function Upload({
 
   async function uploadFile(fileToUpload) {
     const formData = new FormData();
+    // endpoint can be a function of the file (a route per file type, #78): a path, or { url, fields }
+    const route = typeof endpoint === "function" ? endpoint(fileToUpload) : endpoint;
+    const target = typeof route === "string" ? { url: route } : route;
+    for (const [k, v] of Object.entries(target.fields || {})) formData.append(k, v);
     formData.append("file", fileToUpload);
 
-    const resp = await api.post(endpoint, formData);
+    const resp = await api.post(target.url, formData);
 
-    // the storage service answers { file: { url } }; the API's /api/v1/documents answers { data: [{ url }] }
-    const url = resp?.file?.url || resp?.data?.[0]?.url;
+    // the storage service answers { file: { url } }, or { file: "<url>" } from /upload/questionnaire
+    const url = typeof resp?.file === "string" ? resp.file : resp?.file?.url;
     if (resp.status === "success" && url) {
       if (multiple) {
         const oldVal = form.getValues(name) || [];

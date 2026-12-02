@@ -176,14 +176,27 @@ export async function complete(slug, points, quality) {
   }
 }
 
+// The storage service's upload route for this file's type (#78): /api/v1/upload/image for images,
+// /api/v1/upload/pdf for PDFs. It has no Word route, so DOC / DOCX go to /api/v1/upload/questionnaire, which keeps any
+// file as it is.
+export function uploadRouteFor(file) {
+  const ext = String(file?.name || '').split('.').pop().toLowerCase();
+  const type = String(file?.type || '');
+  if (type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return { url: '/api/v1/upload/image' };
+  if (type === 'application/pdf' || ext === 'pdf') return { url: '/api/v1/upload/pdf' };
+  return { url: '/api/v1/upload/questionnaire', fields: { pid: 'profile-documents' } };
+}
+
 export async function upload(file, name) {
+  const route = uploadRouteFor(file);
   const form = new FormData();
+  for (const [k, v] of Object.entries(route.fields || {})) form.append(k, v);
   form.append('file', file);
   try {
-    // the API keeps PDF, Word and image files (#75); the storage service's /upload/pdf took PDFs only
-    const res = await fetch('/api/v1/documents', { method: 'POST', headers: headers(), body: form, credentials: 'same-origin' });
+    const res = await fetch(route.url, { method: 'POST', headers: headers(), body: form, credentials: 'same-origin' });
     const data = await res.json();
-    const url = data?.data?.[0]?.url;
+    // { file: { url } } from /image and /pdf, { file: "<url>" } from /questionnaire
+    const url = typeof data?.file === 'string' ? data.file : data?.file?.url;
     if (!res.ok || !url) throw new Error(data.message || `HTTP ${res.status}`);
     await saveValues({ [name]: url });
   } catch (error) {
