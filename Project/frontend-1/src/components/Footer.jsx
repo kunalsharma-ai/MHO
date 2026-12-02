@@ -30,7 +30,7 @@ export const BADGES = [
 
 const COLS = [
   { title: 'Platform', links: [['/about-us', 'About Us'], ['/how-it-works', 'How It Works'], ['/rewards', 'Rewards'], ['/trust-safety', 'Trust & Safety'], ['/reviews', 'Member Reviews']] },
-  { title: 'Who It’s For', links: [['/healthcare-professionals', 'Healthcare Professionals'], ['/caregivers', 'Caregivers'], ['/patients', 'Patients'], ['/earn', 'Consumers & Everyone'], ['/earn#countries', '55 Countries'], ['/blog', 'Blogs & Guides']] },
+  { title: 'Who It’s For', links: [['/healthcare-professionals', 'Healthcare Professionals'], ['/caregivers', 'Caregivers'], ['/patients', 'Patients'], ['/earn#countries', '55 Countries'], ['/blog', 'Blogs & Guides']] },
   { title: 'Help & Legal', links: [['/faq', 'FAQ'], ['/contact', 'Contact & Support'], ['/privacy', 'Privacy Policy'], ['/cookies', 'Cookie Policy'], ['/terms', 'Terms of Use'], ['/gdpr', 'GDPR Compliance'], ['/profiling', 'Profiling & Quality Score']] },
 ];
 

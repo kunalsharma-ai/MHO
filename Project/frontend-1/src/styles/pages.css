@@ -167,7 +167,7 @@ html:not(.js-ready) .fn-bar { width: var(--w); }
 .aside-cta svg { color: var(--gold); }
 .aside-cta b { color: #fff; font-size: 1rem; }
 .post-aside { display: flex; flex-direction: column; }
-.post-aside > .toc { position: sticky; }
+.post-aside > .toc { position: sticky; z-index: 3; }
 @media (max-width: 960px) { .post-layout { grid-template-columns: 1fr; gap: 24px; } .post-aside > .toc { position: static; } .aside-cta { display: none; } }
 .prose { font-size: 1.06rem; line-height: 1.8; color: #1e293b; max-width: 760px; }
 .prose h2 { font-size: clamp(1.4rem, 2.6vw, 1.85rem); margin: 2em 0 .6em; scroll-margin-top: calc(var(--header-h) + 20px); position: relative; padding-left: 18px; }
