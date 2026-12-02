@@ -2,6 +2,7 @@ import fs from "fs"
 
 import { CrudController, fsLogger, Mutate } from "../../utils/index.js";
 import { Survey as modelSurvey } from "../model/index.js";
+import { categoryCondition } from "../lib/segmentMatch.js";
 
 class Survey extends CrudController {
     fixUserIssue() {
@@ -60,7 +61,8 @@ class Survey extends CrudController {
     async openBySlug(slug) {
         const category = this.request.user.category;
         if (!category) throw new Error("Invalid request")
-        let temp = Mutate(await this.list({ slug, category }));
+        // any spelling of the member's segment, as on the Surveys page (lib/dashboard.js)
+        let temp = Mutate(await this.list({ slug, category: await categoryCondition(modelSurvey, this.request.origin || this.request.user?.origin, category) }));
         if (temp.length !== 1)
             throw new Error("Invalid request")
         return temp[0];

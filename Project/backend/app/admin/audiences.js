@@ -9,6 +9,7 @@
 import mongoose from "mongoose";
 import { User, Answers, Audience, Category, Profile } from "../model/index.js";
 import { AdminError } from "./http.js";
+import { sameSegment, categoryCondition } from "../lib/segmentMatch.js";
 
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
@@ -55,7 +56,10 @@ export async function query(origin, filter, now = new Date()) {
     const f = cleanFilter(filter);
     // suspended members are not invited, and the panel's own staff accounts (admins) are not panel members
     const q = { origin, isDeleted: { $ne: true }, accountStatus: { $ne: "suspended" }, role: { $nin: STAFF } };
-    if (f.categories) q.category = { $in: f.categories };
+    if (f.categories) {
+        // members carry older spellings too ("Caregiver", "HCP"...): match every stored spelling of each segment
+        q.category = await categoryCondition(User, origin, f.categories);
+    }
     if (f.countries) q["address.0.country"] = { $in: f.countries };
     if (f.ageMin || f.ageMax) q.dob = { ...(f.ageMin ? { $lte: yearsAgo(f.ageMin, now) } : {}), ...(f.ageMax ? { $gt: yearsAgo(f.ageMax + 1, now) } : {}) };
     if (f.qualityMin != null || f.qualityMax != null) {
@@ -153,10 +157,10 @@ export async function listSegments(origin) {
         User.aggregate([{ $match: { origin, isDeleted: { $ne: true }, role: { $nin: STAFF } } }, { $group: { _id: { c: "$category", s: { $ifNull: ["$accountStatus", "active"] } }, n: { $sum: 1 } } }]),
     ]);
     return cats.map((c) => {
-        const mine = counts.filter((r) => r._id.c === c.name);
+        const mine = counts.filter((r) => sameSegment(r._id.c, c.name));
         return {
             id: String(c._id), name: c.name, settings: { signupOpen: true, countries: [], minAge: c.name.includes("minor") ? 13 : 18, coreProfiles: [], theme: null, ...(c.settings || {}) },
-            members: Object.fromEntries(mine.map((r) => [r._id.s, r.n])),
+            members: mine.reduce((acc, r) => ({ ...acc, [r._id.s]: (acc[r._id.s] || 0) + r.n }), {}),
         };
     });
 }

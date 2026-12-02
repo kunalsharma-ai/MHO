@@ -3,6 +3,7 @@ import { segmentFor } from "./segments.js";
 import { journeyFor, latestConsent } from "./journey.js";
 import { profileStatus, highlightsFor } from "./profileStatus.js";
 import { refId } from "./points.js";
+import { categoryCondition } from "./segmentMatch.js";
 
 const norm = (v) => String(v ?? "").trim().toLowerCase();
 // same rule as new-module/Survey.js applyEligibility: every filter question must match one of the member's answers
@@ -54,7 +55,9 @@ export async function surveysFor(user, profile = null) {
     const Answer = mongoose.model("Answer");
     const now = new Date();
     const [surveys, responses] = await Promise.all([
-        Survey.find({ category: norm(user.category), origin: user.origin, isActive: { $ne: false }, isDeleted: { $ne: true } })
+        // every spelling of the member's segment: surveys made on the admin site can say "caregiver" for a "care giver"
+        // member, and an exact match left Available empty for the whole segment
+        Survey.find({ category: await categoryCondition(Survey, user.origin, user.category), origin: user.origin, isActive: { $ne: false }, isDeleted: { $ne: true } })
             .select("slug name summary icon points loi status active filters source link createdAt").lean(),
         Response.find({ user: user._id, isDeleted: { $ne: true } }).select("survey status timeline points updatedAt createdAt").sort({ updatedAt: -1 }).lean(),
     ]);
