@@ -37,7 +37,19 @@ const SECTIONS = {
   },
 };
 
-export const sectionOf = (category) => SECTIONS[category?.trim().toLowerCase()];
+// The member's panel key in SECTIONS / REWARD. Accounts made before the current sign-up can carry other spellings
+// ("Caregiver", "Healthcare Professionals", "adult patient"...): match them the way the backend does (lib/segments.js
+// segmentOf), otherwise My Profile shows the old profile form instead of the panel's section (#65).
+export function panelKey(category) {
+  const c = String(category || "").trim().toLowerCase();
+  if (!c) return "";
+  if (SECTIONS[c]) return c;
+  if (/care\s*-?\s*giver|carer/.test(c)) return "care giver";
+  if (/patient/.test(c)) return "patient";
+  if (/health|professional|doctor|clinician|nurse|pharmac/.test(c)) return "healthcare professional";
+  return "";
+}
+export const sectionOf = (category) => SECTIONS[panelKey(category)];
 
 const SCREEN_OUT = {
   "care giver": {
@@ -110,7 +122,7 @@ function loadStyle(href) {
 export default function ProfileSection({ view = "all", categories, onFail, onItems, handleRef, lang = "en", theme = "light", sound = true, primary = null }) {
   const user = useMember();
   const hostRef = React.useRef(null);
-  const key = user?.category?.trim().toLowerCase();
+  const key = panelKey(user?.category);
   const section = categories && !categories.includes(key) ? undefined : sectionOf(key);
   const primaryKey = Array.isArray(primary) && primary.length ? primary.join("|") : "";
 
