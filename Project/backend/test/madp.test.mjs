@@ -190,8 +190,9 @@ if (!MONGO) {
         const a = await call("GET", "/api/v1/admin/members", { token: appToken });
         assert.equal(a.status, 200);
         assert.equal(a.json.status, "success");
-        // an admin feature this panel does not serve gets a clear 404
-        assert.equal((await call("GET", "/api/v1/admin/experts", { token: appToken })).status, 404);
+        // experts are served since PR #73; an admin feature this panel does not serve gets a clear 404
+        assert.equal((await call("GET", "/api/v1/admin/experts", { token: appToken })).status, 200);
+        assert.equal((await call("GET", "/api/v1/admin/no-such-feature", { token: appToken })).status, 404);
         // the ticket desk is served (MADP issue #134)
         assert.equal((await call("GET", "/api/v1/admin/tickets", { token: appToken })).status, 200);
         const [{ _id }] = (await call("GET", "/api/v1/user/apps", { token: adminToken })).json.data;

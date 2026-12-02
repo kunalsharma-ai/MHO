@@ -21,14 +21,15 @@ export default function DocumentElement({ question, form }) {
           )}
         </Page.Text>
         <Form.Upload
-          endpoint="/api/v1/upload/pdf"
+          endpoint="/api/v1/documents"
           name={question.name}
           control={form.control}
           form={form}
           rules={{
             required: question.required ? "This field is required" : false,
           }}
-          accept="application/pdf"
+          // PDF, Word and images (#75), kept by the API; no "image" in here, so images upload as they are, uncropped
+          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
         />
       </FormControl>
     </Grid>

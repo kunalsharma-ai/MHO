@@ -180,17 +180,19 @@ export async function upload(file, name) {
   const form = new FormData();
   form.append('file', file);
   try {
-    const res = await fetch('/api/v1/upload/pdf', { method: 'POST', headers: headers(), body: form, credentials: 'same-origin' });
+    // the API keeps PDF, Word and image files (#75); the storage service's /upload/pdf took PDFs only
+    const res = await fetch('/api/v1/documents', { method: 'POST', headers: headers(), body: form, credentials: 'same-origin' });
     const data = await res.json();
-    if (!res.ok || !data.file?.url) throw new Error(data.message || `HTTP ${res.status}`);
-    await saveValues({ [name]: data.file.url });
+    const url = data?.data?.[0]?.url;
+    if (!res.ok || !url) throw new Error(data.message || `HTTP ${res.status}`);
+    await saveValues({ [name]: url });
   } catch (error) {
     failed(error);
   }
 }
 
 const blank = (x) => x === undefined || x === null || x === '' || (Array.isArray(x) && x.every((i) => i === '' || i == null));
-const MIME = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const MIME = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 
 function toValue(q, raw) {
   const list = [].concat(raw).map(String);
