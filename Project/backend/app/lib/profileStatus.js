@@ -51,7 +51,7 @@ export async function profileStatus(user) {
     const own = [...new Set(profiles.flatMap(namesOf))];
     const all = [...new Set([...own, ...own.map((n) => R.rules?.[n]?.p).filter(Boolean)])];
     const [questions, options, validations, answers] = await Promise.all([
-        Question.find({ name: { $in: all } }).select("name parent label").lean(),
+        Question.find({ name: { $in: all } }).select("name parent label isRequired").lean(),
         Option.find({ question: { $in: all } }).select("question parentValue").lean(),
         Validation ? Validation.find({ question: { $in: all } }).select("question parentValue").lean() : [],
         Answer.find({ user: String(user._id), question: { $in: all } }).select("+answer question").lean(),
@@ -101,16 +101,23 @@ export async function profileStatus(user) {
         // a multiple-choice parent opens the follow-up when ANY picked answer triggers it
         return (memo[name] = !t || t.size === 0 || values(ans[q.parent]).some((v) => t.has(v)));
     };
-    // an optional question the member chose to skip is saved as an empty answer: it counts as answered
-    const done = (n) => filled(ans[n]) || (optional.has(n) && n in ans);
+    // Optional questions never hold a profile back (#74): a profile is complete once every required question that
+    // applies is answered. Optional = listed by the section package (sectionRules.json) or isRequired: false in the bank.
+    // An optional question counts in the totals only when the member answered it.
+    const isOptional = (n) => optional.has(n) || qBy[n]?.isRequired === false;
+    const done = (n) => filled(ans[n]);
 
     // the question that decides whether a follow-up is asked (section rule first, then the bank)
     const gateOf = (n) => (R.rules?.[n] && R.rules[n] !== "always" ? R.rules[n].p : R.rules?.[n] === "always" ? null : qBy[n]?.parent || null);
     const sections = profiles.map((p) => {
         const all = namesOf(p);
-        const names = all.filter((n) => applies(n));
+        const asked = all.filter((n) => applies(n));
+        // a profile made only of optional questions (e.g. social media links) is complete once any one is answered,
+        // so it can't pay points while left empty
+        const onlyOptional = asked.length > 0 && asked.every(isOptional);
+        const names = onlyOptional ? asked : asked.filter((n) => !isOptional(n) || done(n));
         const answered = names.filter(done).length;
-        const total = names.length;
+        const total = onlyOptional ? (answered ? answered : names.length) : names.length;
         const percent = total ? Math.round((answered / total) * 100) : 0;
         return {
             slug: p.slug || p.name,
