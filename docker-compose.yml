@@ -161,6 +161,25 @@ services:
       - ./Project/web/next.config.mjs:/app/next.config.mjs
       - ./Project/web/package.json:/app/package.json
       - ./uploads:/app/public/social/screenshots
+      # the member area's "My Profile" sections (#65). public/mho-sections is not in git, so without this the dev site
+      # had no bundles and My Profile always fell back to the old profile form.
+      - mho-sections:/app/public/mho-sections:ro
+    depends_on:
+      web-sections:
+        condition: service_completed_successfully
+  # One-shot job: builds the three profile section packages (Project/sections) with the same stage web-prod uses and
+  # copies them into the mho-sections volume that web-dev serves. `docker compose up -d --build web-dev` re-runs it.
+  web-sections:
+    image: mho-web-sections:dev
+    pull_policy: build
+    build:
+      context: ./Project
+      dockerfile: web/Dockerfile.prod
+      target: sections
+    restart: "no"
+    command: ["sh", "-c", "rm -rf /target/* && cp -r /out/mho-sections/. /target/ && ls /target"]
+    volumes:
+      - mho-sections:/target
   web-prod:
     # Always built from this repo on `docker compose up -d --build web-prod`. The old pinned registry image
     # (web:prod-0.0.1) predated the new member area and had no /mho-sections bundles.
@@ -185,4 +204,5 @@ services:
       - ./experimental/app:/src/app
       - ./experimental/package.json:/src/package.json
 volumes:
+  mho-sections:
   frontend-2_node_modules:
