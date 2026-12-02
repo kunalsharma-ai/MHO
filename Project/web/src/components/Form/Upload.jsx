@@ -172,12 +172,14 @@ export default function Upload({
 
     const resp = await api.post(endpoint, formData);
 
-    if (resp.status === "success") {
+    // the storage service answers { file: { url } }; the API's /api/v1/documents answers { data: [{ url }] }
+    const url = resp?.file?.url || resp?.data?.[0]?.url;
+    if (resp.status === "success" && url) {
       if (multiple) {
         const oldVal = form.getValues(name) || [];
-        form.setValue(name, [...oldVal, resp.file.url]);
+        form.setValue(name, [...oldVal, url]);
       } else {
-        form.setValue(name, resp.file.url);
+        form.setValue(name, url);
       }
       if (onUpload) onUpload();
     }

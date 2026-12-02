@@ -5718,7 +5718,7 @@
    "parent": "clinician",
    "type": "file",
    "rule": "file",
-   "accept": ".pdf,.jpg,.jpeg,.png,.webp",
+   "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp",
    "maxMB": 5,
    "when": {
     "q": "clinician",

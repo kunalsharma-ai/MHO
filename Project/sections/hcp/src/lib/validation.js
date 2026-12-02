@@ -10,7 +10,10 @@ const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const SWIFT = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 const IBAN = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
 const UPI = /^[\w.-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;
-const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+// PDF, Word and images (#75). Some browsers give a Word file no type, so the extension decides then.
+const FILE_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/webp'];
+const FILE_EXTS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'];
+const fileOk = (v) => FILE_TYPES.includes(v.type) || (!v.type && FILE_EXTS.includes(String(v.name || '').split('.').pop().toLowerCase()));
 
 export const isOtherSelected = (q, value) => {
   if (!q.options) return false;
@@ -113,7 +116,7 @@ export function validate(q, value, ctx = {}) {
       return null;
     }
     case 'file': {
-      if (!FILE_TYPES.includes(value.type)) return { key: 'errFileType' };
+      if (!fileOk(value)) return { key: 'errFileType' };
       if (value.size > (q.maxMB || 5) * 1024 * 1024) return { key: 'errFileSize', vars: { n: q.maxMB || 5 } };
       return null;
     }

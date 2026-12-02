@@ -23,7 +23,7 @@
     "medical-certification-no":  { "type": "text", "rule": "license", "min": 4, "max": 30 },
     "issueing-authority":        { "type": "text", "rule": "org", "min": 3, "max": 120 },
     "year-of-issueing":          { "type": "year", "rule": "year", "minYear": 1950 },
-    "certification-no":          { "type": "file", "rule": "file", "accept": ".pdf,.jpg,.jpeg,.png,.webp", "maxMB": 5 },
+    "certification-no":          { "type": "file", "rule": "file", "accept": ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp", "maxMB": 5 },
     "social-media-x":            { "type": "handle", "rule": "handle", "optional": true, "prefix": "@" },
     "social-media-youtube":      { "type": "handle", "rule": "handleOrUrl", "optional": true, "prefix": "@" },
     "social-media-linkedin":     { "type": "url", "rule": "linkedinPerson", "optional": true, "placeholder": "https://www.linkedin.com/in/your-name" },
