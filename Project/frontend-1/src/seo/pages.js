@@ -333,7 +333,6 @@ export const NAV = [
       { to: '/healthcare-professionals', label: 'Healthcare professionals', icon: 'stethoscope', sub: 'Doctors, nurses, pharmacy, lab, admin & support', grade: 'hcp' },
       { to: '/caregivers', label: 'Caregivers', icon: 'hands', sub: 'Family carers, parents & home care aides', grade: 'caregiver' },
       { to: '/patients', label: 'Patients', icon: 'heart', sub: '195+ conditions across 20 health areas', grade: 'patient' },
-      { to: '/earn', label: 'Everyone else', icon: 'users', sub: 'Consumers & business professionals', grade: 'other' },
     ],
   },
   { to: '/how-it-works', label: 'How It Works' },
