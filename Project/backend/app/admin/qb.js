@@ -7,6 +7,7 @@
 // JSON shape, so today's Profiles.json, Question.json and Option.json exports import as they are.
 import { Question, Option, Profile, Answers, User } from "../model/index.js";
 import { AdminError } from "./http.js";
+import { categoryCondition } from "../lib/segmentMatch.js";
 
 const live = { isDeleted: { $ne: true } };
 const norm = (s) => String(s ?? "").trim();
@@ -273,7 +274,8 @@ export async function setOptions(origin, name, options = []) {
 // ---- profiles ----------------------------------------------------------------------------------------------------
 export async function listProfiles(origin, q = {}) {
     const f = { origin, ...live };
-    if (q.category) f.category = low(q.category);
+    // every stored spelling of the segment ("care giver", "Caregiver", ...), not only the exact name MADP sends
+    if (q.category) f.category = await categoryCondition(Profile, origin, q.category);
     const rows = await Profile.find(f).select("+sortOrder +isActive").sort({ category: 1, sortOrder: 1, _id: 1 }).lean();
     return rows.map((p) => ({
         id: String(p._id), slug: p.slug, name: p.name, category: p.category, icon: p.icon || null, sortOrder: p.sortOrder ?? 0, isPrimary: p.primary === true,
@@ -316,11 +318,11 @@ export async function updateProfile(origin, id, body = {}) {
  * questions) and finished (answered all of them), and the drop-off question: the question where the most starters stop.
  */
 export async function completionReport(origin, { category } = {}) {
-    const profiles = await Profile.find({ origin, ...live, ...(category ? { category: low(category) } : {}) }).select("+sortOrder +isActive").sort({ category: 1, sortOrder: 1, _id: 1 }).lean();
+    const profiles = await Profile.find({ origin, ...live, ...(category ? { category: await categoryCondition(Profile, origin, category) } : {}) }).select("+sortOrder +isActive").sort({ category: 1, sortOrder: 1, _id: 1 }).lean();
     const out = [];
     for (const p of profiles) {
         const asked = (p.pages || []).flatMap((pg) => (Array.isArray(pg) ? pg.slice(1) : []));
-        const members = await User.find({ origin, category: p.category, ...live }).select("_id").lean();
+        const members = await User.find({ origin, category: await categoryCondition(User, origin, p.category), ...live }).select("_id").lean();
         const ids = members.map((m) => String(m._id));
         if (!asked.length || !ids.length) { out.push({ slug: p.slug, category: p.category, isActive: p.isActive !== false, questions: asked.length, members: ids.length, started: 0, finished: 0, dropOff: null }); continue; }
         const rows = await Answers.aggregate([

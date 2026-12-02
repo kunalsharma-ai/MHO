@@ -10,6 +10,7 @@ import mongoose from "mongoose";
 import { Survey, Response, User } from "../model/index.js";
 import { query as audienceQuery, audienceFilter } from "./audiences.js";
 import { AdminError } from "./http.js";
+import { categoryCondition } from "../lib/segmentMatch.js";
 
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
 const isId = (v) => /^[a-f0-9]{24}$/i.test(String(v || ""));
@@ -46,7 +47,7 @@ async function find(origin, id) {
 export async function listSurveys(origin, { status, category, q } = {}) {
     const query = { origin, isDeleted: { $ne: true } };
     if (status && STATUSES.includes(status)) query.status = status;
-    if (category) query.category = low(category);
+    if (category) query.category = await categoryCondition(Survey, origin, category);
     if (q) query.name = { $regex: String(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").slice(0, 80), $options: "i" };
     const rows = await Survey.find(query).sort({ createdAt: -1 }).limit(500).lean();
     const counts = await statusCounts(origin, rows.map((s) => s.slug));
