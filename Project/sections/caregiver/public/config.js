@@ -23,9 +23,9 @@ window.MHO_CONFIG = {
   progressPath: '/caregiver/progress',
   headers: {},
   links: {
-    privacy: 'https://www.myhealthopinions.com/privacy-policy',
-    terms: 'https://www.myhealthopinions.com/terms-and-conditions',
-    help: 'mailto:support@myhealthopinions.com',
+    privacy: '/privacy',
+    terms: '/terms',
+    help: '/contact',
   },
   disableSW: false,
   user: { firstName: '', respondentId: '' },

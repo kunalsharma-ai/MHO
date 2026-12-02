@@ -12,9 +12,9 @@ export default function Footer() {
           <p>{t('footerTag')}</p>
         </div>
         <nav className="ftr-nav" aria-label={t('footerNav')}>
-          <a href="https://www.myhealthopinions.com/privacy-policy" rel="noopener">{t('privacy')}</a>
-          <a href="https://www.myhealthopinions.com/terms-and-conditions" rel="noopener">{t('terms')}</a>
-          <a href="mailto:support@myhealthopinions.com">{t('contact')}</a>
+          <a href="/privacy" rel="noopener">{t('privacy')}</a>
+          <a href="/terms" rel="noopener">{t('terms')}</a>
+          <a href="/contact">{t('contact')}</a>
         </nav>
         <p className="ftr-copy mono">{t('footerRights', { y: new Date().getFullYear() })}</p>
       </div>

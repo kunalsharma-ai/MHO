@@ -16,7 +16,6 @@ import meResponse from "./api/Response.js";
 import llmRouter from "./api/llm.js"
 import batchRouter from "./api/Batch.js"
 import rewardsRouter from "./api/Reward.js";
-import documentsRouter from "./api/Documents.js";
 
 import { isAuthenticated } from "../../utils/index.js";
 import { requireAdmin } from "../../utils/access.js";
@@ -58,8 +57,6 @@ router
     .use("/api/v1/rewards", isAuthenticated, rewardsRouter)
     .use("/api/v1/account", accountRouter)
     .use("/api/v1/guardian", isAuthenticated, guardianRouter)
-    // files for the profile Document question: PDF, Word and images (#75); upload needs a sign-in, links are public
-    .use("/api/v1/documents", documentsRouter)
     .use("/api/v1/me", isAuthenticated, meJourneyRouter)
     .use("/api/v1/me", isAuthenticated, meRouter)
     .use("/api/v1/response", isAuthenticated, meResponse)
