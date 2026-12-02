@@ -29,7 +29,7 @@ services:
     pull_policy: build
     build:
       context: Project/backend
-      target: development
+      target: production
     restart: unless-stopped
     networks:
       - db
