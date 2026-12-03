@@ -6,14 +6,19 @@ import { useMember } from "@/Context";
 import { fetchRewardBalance } from "@/hooks/useRewardsRefresh";
 import { AccountSettingsCard } from "./AccountSettingsCard.jsx";
 
-const PAGE = "/member/account-actions/index.html";
+const PAGE = "/account-care/index.html";
 
 export default function DeleteAccountSection() {
   const member = useMember();
   const router = useRouter();
   const [src, setSrc] = React.useState(null);
   const [loaded, setLoaded] = React.useState(false);
+  const signedOut = React.useRef(false);
   const close = React.useCallback(() => setSrc(null), []);
+  const leave = React.useCallback(() => {
+    if (signedOut.current) window.location.replace("/");
+    else close();
+  }, [close]);
 
   const open = async () => {
     let points = 0;
@@ -32,26 +37,33 @@ export default function DeleteAccountSection() {
 
   React.useEffect(() => {
     if (!src) return undefined;
+    let timer;
     const onMessage = (e) => {
       if (e.origin !== window.location.origin || e.data?.source !== "mho-account-actions") return;
-      if (e.data.type === "close") close();
+      if (e.data.type === "signedOut") {
+        signedOut.current = true;
+        timer = setTimeout(() => window.location.replace("/"), 20000);
+      }
+      if (e.data.type === "close") leave();
       if (e.data.type === "navigate") {
+        if (signedOut.current || e.data.key === "home") return window.location.replace("/");
         close();
         if (e.data.key === "dashboard") router.push("/member/dashboard");
         if (e.data.key === "support") router.push("/member/support");
       }
     };
-    const onKey = (e) => e.key === "Escape" && close();
+    const onKey = (e) => e.key === "Escape" && leave();
     const scroll = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("message", onMessage);
     window.addEventListener("keydown", onKey);
     return () => {
+      clearTimeout(timer);
       document.body.style.overflow = scroll;
       window.removeEventListener("message", onMessage);
       window.removeEventListener("keydown", onKey);
     };
-  }, [src, close, router]);
+  }, [src, close, leave, router]);
 
   return (
     <>

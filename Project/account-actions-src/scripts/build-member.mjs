@@ -1,5 +1,6 @@
 // Build of the page that the member area opens inside My Account → dist-member/
-//   index.html · assets/app-[hash].js|css   (copy the folder to web/public/member/account-actions/)
+//   index.html · assets/app-[hash].js|css   (npm run build:member copies it to frontend-1/public/account-care/: on the live server only
+//   the marketing site's files are reachable, not web/public, #88)
 import * as esbuild from 'esbuild';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { common, fontsLink } from './shared.mjs';

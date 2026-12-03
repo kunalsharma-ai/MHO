@@ -1,7 +1,7 @@
 "use client";
 import "./account-settings-card.css";
 
-const heart = "/member/account-actions/mho-heart.webp";
+const heart = "/account-care/mho-heart.webp";
 
 const LABELS = { active: 'Active', hold: 'On hold', deactivated: 'Deactivated', pending: 'Request in progress' };
 

@@ -142,7 +142,7 @@
 .mx .mx-journey .hd .pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent))); white-space: nowrap; }
 .mx-journey .track { overflow-x: auto; overflow-y: hidden; padding: 4px clamp(10px, 2vw, 20px) 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
 .mx-journey .road { position: relative; height: 150px; margin: 0 auto; }
-.mx-journey .road svg { position: absolute; inset: 0 auto auto 0; overflow: visible; }
+.mx-journey .road > svg { position: absolute; inset: 0 auto auto 0; overflow: visible; } /* only the path: the check icon on a completed stop stays centred in its badge (#87) */
 .mx-journey .base { fill: none; stroke: color-mix(in srgb, var(--accent) 18%, transparent); stroke-width: 10; stroke-linecap: round; }
 .mx-journey .walked { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; animation: ptFade 1s .4s var(--ease) backwards; }
 @keyframes ptFade { from { opacity: 0; } }
