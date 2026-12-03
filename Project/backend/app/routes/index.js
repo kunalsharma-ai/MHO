@@ -11,6 +11,7 @@ import userRouter from "./api/User.js";
 import feasibilityRouter from "./api/Feasibility.js";
 import projectRouter from "./api/ProjectLaunch.js";
 import supportRouter from "./api/Support.js";
+import helpdeskRouter from "./api/Helpdesk.js";
 import forgotPassword from "./api/forgotPassword.js";
 import meResponse from "./api/Response.js";
 import llmRouter from "./api/llm.js"
@@ -61,6 +62,8 @@ router
     .use("/api/v1/me", isAuthenticated, meRouter)
     .use("/api/v1/response", isAuthenticated, meResponse)
     .use("/api/v1/support", isAuthenticated, supportRouter)
+    // Help desk answered by MADP's automated support (member/helpdesk.js); off until MADP_SUPPORT_URL/KEY are set
+    .use("/api/v1/helpdesk", isAuthenticated, helpdeskRouter)
     .use("/api/v1/project", requireAdmin, projectRouter)
     .use("/api/v1/batch", requireAdmin, batchRouter)
     // MADP (the audience platform) reads MHO through the Panel API Contract with an integrated-app token made on

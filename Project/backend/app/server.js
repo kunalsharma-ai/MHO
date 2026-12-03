@@ -41,7 +41,8 @@ const jsonBody = express.json();
                 methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
             }),
             // The MADP admin API (/api/v1/admin) reads its own JSON with a larger limit: question bank files are several MB.
-            (req, res, next) => (req.path.startsWith("/api/v1/admin/") ? next() : jsonBody(req, res, next)),
+            // The member help desk (/api/v1/helpdesk) also reads its own JSON: a ticket may carry a 2 MB screenshot.
+            (req, res, next) => (req.path.startsWith("/api/v1/admin/") || req.path.startsWith("/api/v1/helpdesk/") ? next() : jsonBody(req, res, next)),
             express.urlencoded({
                 extended: true
             }),
