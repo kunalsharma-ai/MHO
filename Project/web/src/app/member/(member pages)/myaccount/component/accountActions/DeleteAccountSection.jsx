@@ -6,7 +6,7 @@ import { useMember } from "@/Context";
 import { fetchRewardBalance } from "@/hooks/useRewardsRefresh";
 import { AccountSettingsCard } from "./AccountSettingsCard.jsx";
 
-const PAGE = "/member/account-actions/index.html";
+const PAGE = "/account-care/index.html";
 
 export default function DeleteAccountSection() {
   const member = useMember();

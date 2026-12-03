@@ -14,7 +14,7 @@
     "build": "node scripts/build.mjs",
     "build:preview": "node scripts/build-preview.mjs",
     "mock-server": "node server/mock-server.mjs",
-    "build:member": "node scripts/build-member.mjs && rm -rf ../web/public/member/account-actions && mkdir -p ../web/public/member/account-actions && cp -r dist-member/. ../web/public/member/account-actions/ && cp src/assets/mho-heart.webp ../web/public/member/account-actions/"
+    "build:member": "node scripts/build-member.mjs && rm -rf ../frontend-1/public/account-care && mkdir -p ../frontend-1/public/account-care && cp -r dist-member/. ../frontend-1/public/account-care/ && cp src/assets/mho-heart.webp ../frontend-1/public/account-care/"
   },
   "peerDependencies": {
     "react": ">=18.2",
