@@ -25,7 +25,7 @@ services:
     image: registry.sampledge.com/my-health-opinions/backend:1.0.1
     build:
       context: Project/backend
-      target: development
+      target: production
     restart: unless-stopped
     networks:
       - db
@@ -44,7 +44,7 @@ services:
       # - ./Project/backend/utils:/src/utils
       # - ./defaultData:/data
       - ./logs:/app/app/logs
-    command: "npm run dev"
+    # No command override: the production image starts with its own `node app/server.js` (it has no nodemon).
   email-template:
     image: registry.sampledge.com/microservice/email-template
     restart: unless-stopped
