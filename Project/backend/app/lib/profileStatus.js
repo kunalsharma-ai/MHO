@@ -40,6 +40,13 @@ export async function profileStatus(user) {
 
     const rulesKey = String(profiles[0]?.category || user.category || "").replace(/\s+/g, " ").trim().toLowerCase();
     const R = SECTION_RULES[rulesKey] || { profiles: {}, rules: {}, optional: [] };
+    // profiles only the section package has (HCP "Additional Details"), so the count and points match what the
+    // member sees in the questionnaire (#83). A database profile with the same name or slug wins.
+    const seenKey = new Set(profiles.flatMap((p) => [p.slug, p.name].filter(Boolean).map((k) => String(k).trim().toLowerCase())));
+    for (const x of R.extra || []) {
+        if (seenKey.has(x.slug) || seenKey.has(String(x.name).toLowerCase())) continue;
+        profiles.push({ slug: x.slug, name: x.name, pages: [[x.name, ...x.questions]], category: profiles[0].category, primary: false, extra: true });
+    }
     const optional = new Set(R.optional || []);
     const namesOf = (p) => {
         const raw = [...new Set((p.pages || []).flatMap((page) => (Array.isArray(page) ? page.slice(1) : [])))];
@@ -82,6 +89,22 @@ export async function profileStatus(user) {
         if (name in memo) return memo[name];
         const rule = R.rules?.[name];
         if (rule === "always") return (memo[name] = true);
+        // gates: extra answers the questionnaire checks before it asks the question (#85), e.g. the lens brand only
+        // for contact lens wearers. Each gate's question must apply and its answer match "in" (or not match "notIn").
+        if (rule?.g) {
+            if (seen.has(name)) return (memo[name] = false);
+            seen.add(name);
+            const open = rule.g.every((g) => {
+                if (!applies(g.p, seen) || !filled(ans[g.p])) return false;
+                const got = values(ans[g.p]);
+                if (g.in) return got.some((v) => g.in.includes(v));
+                if (g.notIn) return !got.some((v) => g.notIn.includes(v));
+                return true;
+            });
+            if (!open) return (memo[name] = false);
+            seen.delete(name);
+            if (!rule.p) return (memo[name] = true);
+        }
         if (rule && rule.p) {
             if (seen.has(name)) return (memo[name] = false);
             seen.add(name);
@@ -118,7 +141,14 @@ export async function profileStatus(user) {
         const names = onlyOptional ? asked : asked.filter((n) => !isOptional(n) || done(n));
         const answered = names.filter(done).length;
         const total = onlyOptional ? (answered ? answered : names.length) : names.length;
-        const percent = total ? Math.round((answered / total) * 100) : 0;
+        // nothing applies YET because an earlier answer (e.g. the caregiving role) is still missing: keep the
+        // section in the list as not started, so the number of profiles does not change as the member answers.
+        // Only a deciding question that is itself asked counts: one hidden by another answer will never be answered.
+        const waiting = total === 0 && all.some((n) => { const g = gateOf(n); return g && applies(g) && !filled(ans[g]); });
+        // nothing in it applies to this member at all (e.g. the paid-carer questions for an unpaid family carer):
+        // complete, like the questionnaire shows it once its questions are answered (#85), and no points for it
+        const notApplicable = total === 0 && !waiting;
+        const percent = notApplicable ? 100 : total ? Math.round((answered / total) * 100) : 0;
         return {
             slug: p.slug || p.name,
             name: p.name,
@@ -128,14 +158,14 @@ export async function profileStatus(user) {
             // primary profiles come first; the others open together once every primary profile is complete
             primary: isPrimary(p),
             // points the member is credited when the section is complete (lib/points.js); 50 (HCP 70) unless the admin set others
-            points: Number(p.points) > 0 ? Number(p.points) : defaultProfilePoints(p.category || user.category),
-            status: total && answered === total ? "complete" : answered > 0 ? "in-progress" : "not-started",
+            points: notApplicable ? 0 : Number(p.points) > 0 ? Number(p.points) : defaultProfilePoints(p.category || user.category),
+            status: notApplicable || (total && answered === total) ? "complete" : answered > 0 ? "in-progress" : "not-started",
+            ...(notApplicable ? { notApplicable: true } : {}),
             missing: names.filter((n) => !done(n)).slice(0, 5).map((n) => qBy[n]?.label || n),
-            // nothing applies YET because an earlier answer (e.g. the caregiving role) is still missing: keep the
-            // section in the list as not started, so the number of profiles does not change as the member answers
-            waiting: total === 0 && all.some((n) => { const g = gateOf(n); return g && !filled(ans[g]); }),
+            empty: all.length === 0,
         };
-    }).filter((s) => s.total > 0 || s.waiting).map(({ waiting, ...s }) => s);
+    // a profile without any questions is not shown by the questionnaires either
+    }).filter((s) => !s.empty).map(({ empty, ...s }) => s);
     const primaryDone = sections.filter((s) => s.primary).every((s) => s.status === "complete");
     for (const s of sections) s.locked = !s.primary && !primaryDone && s.status !== "complete";
     const totalQ = sections.reduce((a, s) => a + s.total, 0);

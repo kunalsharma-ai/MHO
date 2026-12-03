@@ -145,8 +145,11 @@ export function profileStatus(ctx, profile, meta) {
   const finished = !!meta?.completed?.[profile.id];
   let status = 'todo';
   if (complete && finished) status = 'done';
+  // nothing in this profile applies to the member (e.g. paid-carer questions for an unpaid carer): the server counts
+  // it as complete, without points (backend lib/profileStatus.js, #85)
+  else if (total === 0 && finished) status = 'done';
   else if (own > 0 || (finished && !complete)) status = 'progress';
-  return { status, done, total, pct: total ? Math.round((done / total) * 100) : 0, needsAttention: finished && !complete };
+  return { status, done, total, pct: total ? Math.round((done / total) * 100) : status === 'done' ? 100 : 0, needsAttention: finished && !complete && total > 0 };
 }
 
 /** Remove answers of questions that are no longer applicable anywhere */
