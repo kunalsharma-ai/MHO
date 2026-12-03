@@ -154,7 +154,7 @@ export default function ProfileSection({ view = "all", categories, onFail, onIte
       progress: async () => {
         const [paid, server] = await Promise.all([readPaidProfiles(user), api.get("/api/v1/me/points").catch(() => null)]);
         const points = { ...(paid || {}) };
-        for (const p of server?.data?.profiles || []) for (const k of [p.slug, p.name]) if (k) points[k] = Number(p.points) || PROFILE_REWARD.pointsPerProfile;
+        for (const p of server?.data?.profiles || []) for (const k of [p.slug, p.name]) if (k) points[k] = p.points === 0 ? 0 : Number(p.points) || PROFILE_REWARD.pointsPerProfile; // 0: nothing in it applies to the member (#85)
         const now = Date.now();
         return { completed: Object.fromEntries(Object.keys(points).map((k) => [k, now])), points };
       },

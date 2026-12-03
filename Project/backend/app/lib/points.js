@@ -59,7 +59,8 @@ export async function syncPoints(user) {
     // profile sections, with the same completion rules as the header and dashboard percentages
     const status = await profileStatus(user).catch(() => ({ sections: [] }));
     const complete = (status.sections || []).filter((s) => s.status === "complete");
-    for (const s of complete) {
+    // a profile with nothing that applies to the member is complete but pays nothing (#85)
+    for (const s of complete.filter((x) => !x.notApplicable)) {
         await add({ id: refId(SOURCE.profile, `${user._id}:${norm(s.slug)}`), source: SOURCE.profile, reward: Number(s.points) || PROFILE_POINTS, activity: `Profile completed: ${s.name}`, status: "Approved" });
     }
 
@@ -69,7 +70,7 @@ export async function syncPoints(user) {
         await add({ id: refId(SOURCE.referral, `${user._id}:${f._id}`), source: SOURCE.referral, reward: REFERRAL_POINTS, activity: `Friend joined: ${f.name?.first || "a friend"}`, status: "Approved" });
     }
     // profiles: the completed sections, so the section packages can mark their cards as done and paid
-    return { added, profiles: complete.map((s) => ({ slug: s.slug, name: s.name, points: Number(s.points) || PROFILE_POINTS })) };
+    return { added, profiles: complete.map((s) => ({ slug: s.slug, name: s.name, points: s.notApplicable ? 0 : Number(s.points) || PROFILE_POINTS })) };
 }
 
 const kindOf = (r) => (Number(r.reward) < 0 ? "payout" : ({ Response: "survey", Profile: "profile", Referral: "referral" })[r.reference?.source] || "other");

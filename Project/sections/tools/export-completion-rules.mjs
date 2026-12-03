@@ -62,7 +62,47 @@ function bankRule(name) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ---------------------------------------------------------------- caregiver and patient (same engine) */
+const low = (v) => String(v).toLowerCase();
+const uniqSorted = (l) => [...new Set(l.map(low))].sort();
+/** Gates: every one must match an answer of a visible question ({ p, in } or { p, notIn }). */
+function withGates(rule, gates) {
+  const g = gates.map((x) => ({ p: x.q, ...(x.in ? { in: uniqSorted(x.in) } : {}), ...(x.notIn ? { notIn: uniqSorted(x.notIn) } : {}) }));
+  return rule === 'always' ? { g } : { ...rule, g };
+}
+/** The geo lists of a panel (public/data/geo/<CC>.json and geo/cities/<CC>.json), as rules on the answers they depend on. */
+function readGeo(dir) {
+  const root = path.join(here, '..', dir, 'public/data/geo');
+  if (!fs.existsSync(root)) return null;
+  const countries = {}; const cities = {};
+  for (const f of fs.readdirSync(root).filter((x) => /^[A-Za-z]{2}\.json$/.test(x))) {
+    countries[f.slice(0, 2)] = JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+    const cf = path.join(root, 'cities', f);
+    if (fs.existsSync(cf)) cities[f.slice(0, 2)] = JSON.parse(fs.readFileSync(cf, 'utf8'));
+  }
+  return { countries, cities };
+}
+function geoRule(geo, kind) {
+  if (!geo) return 'always';
+  const C = Object.entries(geo.countries);
+  const has = (l) => Array.isArray(l) && l.length > 0;
+  if (kind === 'state' || kind === 'ethnicity' || kind === 'rural') {
+    const ok = C.filter(([, g]) => has(g[kind])).map(([cc]) => cc);
+    return ok.length === C.length ? 'always' : { p: 'country', v: uniqSorted(ok) };
+  }
+  if (kind === 'pincome' || kind === 'hincome') {
+    const areas = C.flatMap(([, g]) => (g.rural || []).map((r) => r[1]));
+    const ok = C.flatMap(([, g]) => (g.rural || []).map((r) => r[1]).filter((v) => has(g[kind]?.[v])));
+    return { p: 'rural', v: ok.length === areas.length ? '*' : uniqSorted(ok) };
+  }
+  if (kind === 'city') {
+    const states = C.flatMap(([cc, g]) => (g.state || []).map((s) => s[1]).filter((sv) => has(geo.cities[cc]?.[sv])));
+    return { p: 'state', v: uniqSorted(states) };
+  }
+  return 'always';
+}
+
 async function engineRules(dir, category, main, extraFor) {
+  const geo = readGeo(dir);
   const lib = pathToFileURL(path.join(here, '..', dir, 'src/lib')).href;
   const { default: build } = await import(lib + '/builder.js');
   const Q26 = await import(lib + '/questions-2026.js');
@@ -83,21 +123,51 @@ async function engineRules(dir, category, main, extraFor) {
       const q = built.questions[n];
       if (!q) continue;
       let rule;
-      if (q.geo) rule = 'always'; // country / state / city / income: asked of everyone, in that order
+      // geo lists: the questionnaire hides a list that is empty for the member's country (or state / area type),
+      // e.g. no area types for Albania, no income bands for Russia, no cities for many states (#85)
+      if (q.geo) rule = geoRule(geo, q.geo);
+      // job titles: only once a department with a job list is picked
+      else if (q.jobs) rule = { p: 'department', v: q.depts ? q.depts.map((v) => String(v).toLowerCase()).sort() : '*' };
       else if (q.type !== 'choice') rule = q.when ? { p: q.when.q, v: q.when.any ? '*' : [...q.when.in].map((v) => String(v).toLowerCase()).sort() } : 'always';
       else {
         const opts = q.options || [];
-        if (!opts.length || opts.some((o) => !o[2])) rule = 'always';
+        if (q.from || !opts.length || opts.some((o) => !o[2])) rule = 'always';
         else rule = { p: q.parent, v: [...new Set(opts.flatMap((o) => o[2]).map((v) => String(v).toLowerCase()))].sort() };
       }
+      // extra conditions the questionnaire checks on other answers (e.g. lens brand only for contact lens wearers)
+      if (q.gate) rule = withGates(rule, q.gate);
       if (!same(rule, bankRule(n))) out.rules[n] = rule;
       if (q.optional) out.optional.add(n);
     }
   }
-  return { profiles: out.profiles, rules: out.rules, optional: [...out.optional].sort() };
+  // profiles only the questionnaire has ("Additional Details", no database profile behind it): the backend adds
+  // them to the member's profiles so the count and points match the questionnaire (#83)
+  const everything = collect(['country', ...docs.flatMap(namesOf), ...docs.flatMap(extraFor)]);
+  const full = JSON.parse(build({ PROFILES: docs, QUESTIONS: everything.questions, OPTIONS: everything.options })[main]);
+  const extra = full.profiles.filter((p) => !p.source).map((p) => ({ slug: p.id, name: p.title, questions: p.questions }));
+  for (const p of extra) {
+    for (const n of p.questions) {
+      const q = full.questions[n];
+      if (!q) continue;
+      let rule = q.when ? { p: q.when.q, v: q.when.any ? '*' : uniqSorted(q.when.in) } : 'always';
+      if (q.gate) rule = withGates(rule, q.gate);
+      out.rules[n] = rule;
+      if (q.optional) out.optional.add(n);
+    }
+  }
+  return { profiles: out.profiles, rules: out.rules, optional: [...out.optional].sort(), ...(extra.length ? { extra } : {}) };
 }
 
 /* ---------------------------------------------------------------- healthcare professional */
+function incomeRule(kind) {
+  const file = path.join(here, '../hcp/public/data/income.json');
+  const income = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  const areas = OPTIONS.filter((o) => o.question === 'rural').map((o) => String(o.value));
+  if (!income || !areas.length) return 'always';
+  const ok = areas.filter((v) => (income[kind]?.[v] || []).length);
+  return { p: 'rural', v: ok.length === areas.length ? '*' : uniqSorted(ok) };
+}
+
 async function hcpRules() {
   // the HCP package builds each profile with its own builder (overrides.json holds its rules)
   const lib = path.join(here, '../hcp/src/lib');
@@ -129,6 +199,8 @@ async function hcpRules() {
       let rule;
       if (q.when) rule = { p: q.when.q, v: q.when.answered ? '*' : [...q.when.in].map((v) => String(v).toLowerCase()).sort() };
       else if (q.source === 'joblevel') rule = bankRule(n); // job levels are bank options that follow the specialisation
+      // income bands follow the area type; there are none for some (e.g. Russia), and the questionnaire then skips them (#85)
+      else if (/^income\./.test(q.source || '')) rule = incomeRule(q.source.split('.')[1]);
       else if (q.source || q.type === 'country') rule = 'always'; // country / state / city / ethnicity / income lists
       else if (!q.parent) rule = 'always';
       else {
@@ -142,7 +214,15 @@ async function hcpRules() {
       if (q.optional) out.optional.add(n);
     }
   }
-  return { profiles: out.profiles, rules: out.rules, optional: [...out.optional].sort() };
+  // "Additional Details": a profile only the HCP questionnaire has (overrides.json additionalQuestions), not in the
+  // database. The backend adds it to the member's profiles so the count and points match the questionnaire (#83).
+  const extraQs = overrides.additionalQuestions || [];
+  const extra = extraQs.length ? [{ slug: 'additional-details', name: 'Additional Details', questions: extraQs.map((q) => q.name) }] : [];
+  for (const q of extraQs) {
+    out.rules[q.name] = q.when ? { p: q.when.q, v: q.when.answered ? '*' : uniqSorted(q.when.in) } : 'always';
+    if (q.optional) out.optional.add(q.name);
+  }
+  return { profiles: out.profiles, rules: out.rules, optional: [...out.optional].sort(), ...(extra.length ? { extra } : {}) };
 }
 
 const rules = {
