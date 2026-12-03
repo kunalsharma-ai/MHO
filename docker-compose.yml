@@ -22,11 +22,7 @@ services:
     networks:
       - mho
   backend:
-    # Always this repo's API, built on `docker compose up` (pull_policy: build) and tagged with the registry name.
-    # The old prebuilt turn2opinion/backend:1.0.1 image has no /api/v1/account/* routes, so the site's login and
-    # sign-up showed "Could not load the check" (issue 16).
     image: registry.sampledge.com/my-health-opinions/backend:1.0.1
-    pull_policy: build
     build:
       context: Project/backend
       target: development
@@ -169,8 +165,8 @@ services:
         condition: service_completed_successfully
   # One-shot job: builds the three profile section packages (Project/sections) with the same stage web-prod uses and
   # copies them into the mho-sections volume that web-dev serves. `docker compose up -d --build web-dev` re-runs it.
+  # No image name on purpose: it is only built locally for web-dev, so `docker compose push` skips it.
   web-sections:
-    image: mho-web-sections:dev
     pull_policy: build
     build:
       context: ./Project
@@ -181,10 +177,7 @@ services:
     volumes:
       - mho-sections:/target
   web-prod:
-    # Always built from this repo on `docker compose up -d --build web-prod`. The old pinned registry image
-    # (web:prod-0.0.1) predated the new member area and had no /mho-sections bundles.
-    image: mho-web:prod
-    pull_policy: build
+    image: registry.sampledge.com/${PROJECT}/web:prod-0.0.1
     build:
       context: ./Project
       dockerfile: web/Dockerfile.prod
