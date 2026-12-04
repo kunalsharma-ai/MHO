@@ -11,7 +11,6 @@ import { validateEmail, auth, track } from '../utils/helpers.js';
 import { syncPendingAnswers } from '../utils/pendingAnswers.js';
 import { useGuestOnly } from '../utils/session.js';
 import Persona from '../components/Persona.jsx';
-import { PanelPicker } from '../components/R8.jsx';
 import { visit } from '../utils/dismissed.js';
 
 // Each panel restyles the whole log-in page: its own palette, scene and floating details.
@@ -46,13 +45,9 @@ export default function Login() {
   const [notice, setNotice] = useState('');
   const [view, setView] = useState('login'); // login | forgot
   const [fpState, setFpState] = useState('form'); // form | sending | sent (forgot-password panel)
-  const [panel, setPanelState] = useState(() => visit.get('panel', ''));
-  const [wipe, setWipe] = useState(null);
-  const setPanel = (id) => {
-    visit.set('panel', id);
-    setPanelState(id);
-    setWipe({ k: Date.now() });
-  };
+  // No category picker on log-in (#91): the account already knows its panel. A panel picked earlier on this visit
+  // (e.g. on the sign-up page) still sets the page's look.
+  const [panel] = useState(() => visit.get('panel', ''));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -145,7 +140,6 @@ export default function Login() {
 
   return (
     <section className={`login2 ${panel ? `rgrade-${panel}` : ''}`} data-panel={panel || undefined}>
-      {wipe && <span className="p-wipe" key={wipe.k} aria-hidden="true" />}
       <div className="l2-bg" aria-hidden="true"><i /><i /><i /></div>
       <div className="container l2-grid">
         <LiveZone className="l2-visual" aria-hidden="true">
@@ -184,7 +178,6 @@ export default function Login() {
             <h1>{view === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
             <p>{view === 'forgot' ? 'Enter your registered email and we will send you a link to create a new password.' : 'Log in with your email and password.'}</p>
           </div>
-          {view === 'login' && state !== 'done' && <PanelPicker value={panel} onChange={setPanel} label="I am logging in as" />}
           {state === 'done' ? (
             <div className="lc-done" role="status">
               <Icon name="check" size={30} stroke={3} />
