@@ -14,6 +14,7 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
 import { profileStatus } from "./profileStatus.js";
+import { creditQuality } from "./qualityCredit.js";
 
 export const PROFILE_POINTS = 50;
 export const REFERRAL_POINTS = 100;
@@ -69,6 +70,8 @@ export async function syncPoints(user) {
     for (const f of friends) {
         await add({ id: refId(SOURCE.referral, `${user._id}:${f._id}`), source: SOURCE.referral, reward: REFERRAL_POINTS, activity: `Friend joined: ${f.name?.first || "a friend"}`, status: "Approved" });
     }
+    // quality score for finished profiles and surveys, once MADP set this brand's quality settings (lib/qualityCredit.js)
+    await creditQuality(user, { profiles: complete.map((s) => s.slug), surveys: done }).catch((e) => console.error("quality credit failed:", e.message));
     // profiles: the completed sections, so the section packages can mark their cards as done and paid
     return { added, profiles: complete.map((s) => ({ slug: s.slug, name: s.name, points: s.notApplicable ? 0 : Number(s.points) || PROFILE_POINTS })) };
 }

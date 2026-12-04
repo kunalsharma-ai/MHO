@@ -3,6 +3,7 @@ import cors from "cors";
 import fileUpload from "express-fileupload";
 import { realIp } from "../utils/clientIp.js";
 import mongoose from "mongoose";
+import { warmQualitySettings } from "../utils/qualitySettings.js";
 import "./events/index.js";
 import {
     default as routes
@@ -21,6 +22,8 @@ const jsonBody = express.json();
         db: process.env.mongodb ?? "mongodb://mongo/mho"
     }
     await mongoose.connect(env.db);
+    // starting quality score of every brand that MADP set, so new members start there (utils/qualitySettings.js)
+    await warmQualitySettings().catch((e) => console.error("quality settings not loaded", e));
     const app = express();
     app
         .disable("x-powered-by")

@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { promisify } from "util";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { mongooseModel } from "../../utils/index.js";
+import { startScoreFor } from "../../utils/qualityStart.js";
 
 const resolveMx = promisify(dns.resolveMx);
 
@@ -17,8 +18,11 @@ export default mongooseModel(
       type: Number,
       default: 100,
       min: [0, "Minimum score should not go below zero"],
-      max: [200, "Quality score cannot exceed 200"],
+      // the brand's scale is 200 unless MADP set another (utils/qualitySettings.js, at most 1000)
+      max: [1000, "Quality score cannot exceed 1000"],
     },
+    // profiles and surveys already counted in the quality score (lib/qualityCredit.js), once MADP set the settings
+    qualityCredited: { type: [String], default: undefined, select: false },
     category: {
       type: String,
       required: [
@@ -334,6 +338,14 @@ export default mongooseModel(
     [{ origin: 1, updatedAt: 1, _id: 1 }],
   ],
   {
+    pre: {
+      // a new member starts at the brand's starting quality score when MADP set one (utils/qualitySettings.js)
+      validate: function () {
+        if (!this.isNew || this.qualityScore !== 100) return;
+        const start = startScoreFor(this.origin);
+        if (start !== null && start !== 100) this.qualityScore = start;
+      },
+    },
     virtuals: {
       fullName: function () {
         return [
