@@ -156,3 +156,46 @@ test("healthcare professional: Additional Details is counted, like the questionn
     assert.equal(add.points, 70);
     assert.equal(add.status, "not-started");
 });
+
+// #94: a member finished every profile and the header said so, but a card said "89% done" and sat under Incomplete.
+// Optional questions the member skipped are saved empty, so after a reload the questionnaire saw them as unanswered
+// (and answers saved by the old profile form may fail the questionnaire's own checks). A profile the server counts
+// complete now shows as done; a required question with no answer still keeps that profile open.
+for (const [dir, category, main] of PANELS) {
+    test(`${category}: a profile the server counts complete shows as done after a reload (#94)`, async () => {
+        const P = await panel(dir, category, main);
+        const failures = [];
+        for (let i = 1; i <= 40; i++) {
+            const { A } = member(P, i * 104729); // skips about a third of the optional questions
+            const s = await backendFor(category, A, `94-${i}`);
+            const completed = Object.fromEntries(s.sections.filter((x) => x.status === "complete").map((x) => [x.slug, 1]));
+            // the member area hands the package the server's complete profiles by slug; the package keys them by card id
+            const byCard = Object.fromEntries(P.data.profiles.map((p) => [p.id, completed[p.id] || completed[p.source] || s.sections.some((x) => x.status === "complete" && [x.slug, x.name].map(norm).includes(norm(p.source))) ? 1 : 0]));
+            const st = P.engine.allStatuses(P.data, A, { completed: byCard }, P.geo);
+            for (const p of P.data.profiles) if (byCard[p.id] && st.map[p.id].status !== "done") failures.push(`seed ${i * 104729}: ${p.id} ${st.map[p.id].pct}%`);
+        }
+        assert.deepEqual(failures, []);
+    });
+
+    test(`${category}: saved answers the questionnaire would flag, and missing required ones (#94)`, async () => {
+        const P = await panel(dir, category, main);
+        const { A } = member(P, 4242);
+        const ctx = P.engine.createContext(P.data, A, P.geo);
+        const all = Object.fromEntries(P.data.profiles.map((p) => [p.id, 1]));
+        // one typed answer per profile that fails the questionnaire's own check (as the old profile form could save)
+        let spoiled = 0;
+        for (const p of P.data.profiles) {
+            const n = p.questions.find((x) => P.engine.visible(ctx, x) && A[x] && P.data.questions[x].type !== "choice" && P.engine.answerError(ctx, x, { v: "5" }));
+            if (n) { A[n] = { v: "5" }; spoiled++; }
+        }
+        assert.ok(spoiled > 0);
+        const done = P.engine.allStatuses(P.data, A, { completed: all }, P.geo);
+        assert.deepEqual(P.data.profiles.filter((p) => done.map[p.id].status !== "done").map((p) => p.id), []);
+        // a required question with no answer keeps its profile open, so new questions are not hidden
+        const p0 = P.data.profiles.find((p) => p.questions.some((x) => P.engine.visible(ctx, x) && A[x] && !P.data.questions[x].optional && !P.data.questions[x].shared));
+        const n0 = p0.questions.find((x) => P.engine.visible(ctx, x) && A[x] && !P.data.questions[x].optional && !P.data.questions[x].shared);
+        const { [n0]: _gone, ...fewer } = A;
+        const open = P.engine.allStatuses(P.data, fewer, { completed: all }, P.geo);
+        assert.notEqual(open.map[p0.id].status, "done", `${p0.id} without ${n0}`);
+    });
+}
