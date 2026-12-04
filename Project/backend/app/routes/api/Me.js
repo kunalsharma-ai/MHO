@@ -20,6 +20,7 @@ import {
 } from "../../../utils/index.js"
 import { REFUSAL_TEXT } from "../../lib/guardian.js";
 import { pointsFor } from "../../lib/points.js";
+import { getSettings as qualitySettings } from "../../utils/qualitySettings.js";
 import { fillFromAccount } from "../../lib/accountAnswers.js";
 Date.prototype.resetTime = function (type = "start") {
     if (type === "end") {
@@ -117,6 +118,9 @@ router
             // status, DOB and origin can no longer be set through this route (they were before: mass assignment).
             const ALLOWED = ["name", "gender", "phone", "timezone", "address", "profilePicture", "notification", "socials", "terms", "consent", "postalCodeApplicable", "qualityScore"];
             const update = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => ALLOWED.includes(k)));
+            // once MADP set this brand's quality settings the server credits profiles and surveys itself
+            // (lib/qualityCredit.js), so the browser's number is ignored
+            if ("qualityScore" in update && (await qualitySettings(req.origin)).stored) delete update.qualityScore;
             if ("qualityScore" in update) {
                 // the member area credits +1 per completed item from the browser (hooks/useRewardsRefresh.js);
                 // until that moves to the server, accept only small increases
