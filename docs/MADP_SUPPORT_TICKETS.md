@@ -2,7 +2,7 @@
 
 Members raise tickets on the Support page; MADP's automated support (rule-based, no AI) answers most of them in
 seconds from the member's own data and sends the rest to a person in the MADP console. MADP side:
-`docs/SUPPORT_AUTOMATION.md` in kunalsharma-ai/MADP (MADP Panel API Contract 1.6.0).
+`docs/SUPPORT_AUTOMATION.md` in kunalsharma-ai/MADP (MADP Panel API Contract 1.6.0, and 1.8.0 for the link).
 
 ## What this backend serves
 
@@ -12,7 +12,7 @@ seconds from the member's own data and sends the rest to a person in the MADP co
 | MADP | `POST /api/v1/admin/support/actions` | `app/admin/support.js` (`admin.support.actions`) |
 | The member's browser (signed-in member) | `/api/v1/helpdesk/*` | `app/routes/api/Helpdesk.js`, `app/member/helpdesk.js` |
 
-Contract discovery (`GET /api/v1/contract`) now says 1.6.0 and lists both support capabilities.
+Contract discovery (`GET /api/v1/contract`) now says 1.8.0 and lists the three support capabilities.
 
 **Snapshot**: account status, masked e-mail, points balance (the Reward ledger, as the member sees it) and the payout
 threshold, the survey the member picked (status in MADP's words; a completed survey whose credit still waits for an
@@ -35,17 +35,30 @@ condition). The help desk refers to a survey by the member's response id, so MAD
 
 ## Switching the help desk on
 
-The member's browser never calls MADP. This backend calls MADP's Ticket API, signed with the panel's ticket key. Set in
-the backend's server environment (never in the repository):
+Nothing to set on this server. MADP links the help desk itself, over the same panel token it already uses for every
+other admin route (Panel API Contract 1.8.0, `admin.support.link`):
+
+| Who calls | Route | Code |
+|---|---|---|
+| MADP (admin token) | `GET /api/v1/admin/support/link` | `app/admin/supportLink.js`: `{linked, source: "madp"\|"env"\|null, madp_url, panel_code, key_last4, linked_at}`, never the key |
+| MADP (admin token) | `PUT /api/v1/admin/support/link` with `{madp_url, panel_code, key}` | Stores MADP's address, this brand's code in MADP and the key the help desk signs with (`SupportLink`, one per brand) |
+
+MADP checks the link every few minutes and sends it again when anything differs (a new key, a new address), so the
+only step at deploy is: deploy this image, then press **Check contract** on MADP's Panel connections. Within a few
+minutes the Contact Support tab shows Help Centre search, Raise a ticket, My tickets and the conversation with "Did
+this solve it?". `madp_url` must be https (http only to a local or internal name such as `http://madp-api:4000`).
+
+The member's browser never calls MADP: this backend calls MADP's Ticket API, signed with that key.
+
+**Older set-ups** that put these in the server's environment keep working until MADP links the brand (the link then
+wins, and the variables can be removed):
 
 ```
 MADP_SUPPORT_URL=https://<MADP address>     # no path
-MADP_SUPPORT_KEY=<Support settings -> Panel ticket keys in MADP, shown once>
+MADP_SUPPORT_KEY=<the panel's ticket key from MADP>
 MADP_SUPPORT_PANEL=mho                      # this panel's code in MADP
 ```
 
-Without `MADP_SUPPORT_URL` and `MADP_SUPPORT_KEY` the Support page keeps the panel's own tickets (`/api/v1/support`),
-exactly as before. With them, the Help & Support page (`web/src/app/member/mx/pages/HelpDesk.jsx`) shows Help Centre search, Raise a
-ticket, My tickets and the conversation with "Did this solve it?".
+With neither a link nor these, the Support page keeps the panel's own tickets (`/api/v1/support`), exactly as before.
 
-Tests: `test/madpSupport.test.mjs` (needs MongoDB; MADP is a local fake that checks the signature).
+Tests: `test/madpSupport.test.mjs` (needs MongoDB; MADP is a local fake that checks the signature); it includes the link over the token.
