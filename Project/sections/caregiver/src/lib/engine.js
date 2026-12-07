@@ -118,6 +118,9 @@ export function answerError(ctx, name, ans) {
 
 export const isDone = (ctx, name) => !answerError(ctx, name, ctx.answers[name]);
 
+/** A saved answer: skipped on purpose, or holding a value (whether or not it passes this questionnaire's checks) */
+const saved = (a) => !!a && (!!a.s || (Array.isArray(a.v) ? a.v.length > 0 : a.v !== undefined && a.v !== null && String(a.v).trim() !== ''));
+
 /** Ordered list of applicable questions for a profile */
 export function sequence(ctx, profile) {
   return profile.questions.filter((n) => visible(ctx, n));
@@ -134,15 +137,19 @@ export function profileStatus(ctx, profile, meta) {
   const seq = sequence(ctx, profile);
   let done = 0;
   let own = 0; // answered questions that are not shared screener questions
+  const finished = !!meta?.completed?.[profile.id];
   for (const n of seq) {
-    if (isDone(ctx, n)) {
+    // A profile the server counts as complete (#94): an optional question left blank was skipped (a skip is saved as an
+    // empty answer, so after a reload it looked unanswered), and a saved answer this questionnaire's own checks would
+    // flag (old profile form, older option value) still counts. Otherwise the card said "89% done" and sat under
+    // Incomplete while the header said the profile was complete. A required question with no answer keeps it open.
+    if (isDone(ctx, n) || (finished && (saved(ctx.answers[n]) || ctx.data.questions[n].optional))) {
       done++;
       if (!ctx.data.questions[n].shared) own++;
     }
   }
   const total = seq.length;
   const complete = total > 0 && done === total;
-  const finished = !!meta?.completed?.[profile.id];
   let status = 'todo';
   if (complete && finished) status = 'done';
   // nothing in this profile applies to the member (e.g. paid-carer questions for an unpaid carer): the server counts
