@@ -83,6 +83,7 @@ function lazyList(q, get) {
 }
 
 /* ------------------------------------------------------------------ options + visibility */
+const lc = (s) => String(s ?? '').trim().toLowerCase();
 export function resolveOptions(q, get, profileQs) {
   if (q.source) return lazyList(q, get);
   if (!q.options) return { status: 'ok', options: [] };
@@ -95,8 +96,9 @@ export function resolveOptions(q, get, profileQs) {
     const seen = new Set();
     return { status: 'ok', options: q.options.filter((o) => (seen.has(o.v) ? false : seen.add(o.v))) };
   }
-  const pvs = Array.isArray(pv) ? pv : [pv];
-  const filtered = q.options.filter((o) => !o.p || o.p.some((x) => pvs.includes(x)));
+  // case-insensitive, like the server (lib/profileStatus.js), so a code saved as "in" matches options listed for "IN"
+  const pvs = (Array.isArray(pv) ? pv : [pv]).map(lc);
+  const filtered = q.options.filter((o) => !o.p || o.p.some((x) => pvs.includes(lc(x))));
   return filtered.length ? { status: 'ok', options: filtered } : { status: 'hidden' };
 }
 
@@ -104,8 +106,8 @@ function conditionMet(when, get) {
   if (!when) return true;
   const v = get(when.q);
   if (when.answered) return v !== undefined && v !== null && v !== '';
-  const vals = Array.isArray(v) ? v : [v];
-  return when.in.some((x) => vals.includes(x));
+  const vals = (Array.isArray(v) ? v : [v]).map(lc);
+  return when.in.some((x) => vals.includes(lc(x)));
 }
 
 /** Ordered list of visible question names for a profile with the current answers. */

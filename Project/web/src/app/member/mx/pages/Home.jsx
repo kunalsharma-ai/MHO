@@ -91,6 +91,16 @@ function LevelCard() {
   );
 }
 
+/** Where each badge is earned: the next profile, the surveys, the invite link, the follow-us section or the rewards. */
+function badgeHref(id, d) {
+  const next = d?.profile?.next?.slug || (d?.profile?.sections || []).find((s) => s.status !== "complete" && !s.locked)?.slug;
+  if (id === "p1" || id === "p50" || id === "pAll") return next ? `/member/profiles?open=${encodeURIComponent(next)}` : "/member/profiles";
+  if (id === "f1") return "/member/referrals";
+  if (id === "so1") return "/member/referrals#follow";
+  if (id === "pay") return "/member/rewards";
+  return "/member/surveys"; // surveys, curious mind, streak, points
+}
+
 const TONES = { violet: ["#8A4DFF", "#4B3CC9"], teal: ["#14C9B5", "#0E8F86"], gold: ["#FFC233", "#E08A00"], coral: ["#FF6A2C", "#EF2D56"], amber: ["#FFB020", "#FF6A2C"], sky: ["#38BDF8", "#2F6BFF"], pink: ["#FF5E9E", "#C9184A"] };
 function Badges() {
   const { panel, d, balance, activity, streak } = useMx();
@@ -105,12 +115,17 @@ function Badges() {
       <ul>
         {list.map((b, i) => {
           const [a, c] = TONES[b.tone] || TONES.violet;
+          const inner = (<>
+            <span className="medal"><span className="rim" /><span className="face"><Icon name={b.got ? b.icon : "lock"} size={b.got ? 24 : 18} /></span>{b.got && <span className="shine" aria-hidden="true" />}</span>
+            <b>{b.name}</b>
+            <small>{b.got ? "Earned" : `${b.cur.toLocaleString()} / ${b.goal.toLocaleString()}`}</small>
+            <span className="how" role="note">{b.how}</span>
+          </>);
+          // a badge still to earn opens the place where the member can earn it
+          const href = b.got ? null : badgeHref(b.id, d);
           return (
-            <li key={b.id} className={b.got ? "got" : ""} style={{ "--i": i, "--a": a, "--b": c, "--p": b.p }}>
-              <span className="medal"><span className="rim" /><span className="face"><Icon name={b.got ? b.icon : "lock"} size={b.got ? 24 : 18} /></span>{b.got && <span className="shine" aria-hidden="true" />}</span>
-              <b>{b.name}</b>
-              <small>{b.got ? "Earned" : `${b.cur.toLocaleString()} / ${b.goal.toLocaleString()}`}</small>
-              <span className="how" role="note">{b.how}</span>
+            <li key={b.id} className={`${b.got ? "got" : ""}${href ? " go" : ""}`} style={{ "--i": i, "--a": a, "--b": c, "--p": b.p }}>
+              {href ? <Link href={href} className="bd-go" aria-label={`${b.name}: ${b.how}`}>{inner}</Link> : inner}
             </li>
           );
         })}

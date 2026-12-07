@@ -52,9 +52,27 @@ const questionOf = async (name) => {
 };
 const optionsOf = async (name) => (await call('GET', `/api/v1/option/${encodeURIComponent(name)}`)).data || [];
 
+// Country codes in the bank are upper case ("IN"). Older sign-up and profile forms saved them in small letters ("in"),
+// which hid the state list and the revenue question while the server still counted them (2026-12-07).
+const upperCountry = (v) => (Array.isArray(v) ? v.map(upperCountry) : typeof v === 'string' && /^[a-z]{2}$/.test(v.trim()) ? v.trim().toUpperCase() : v);
+
 const namesOf = (doc) => [...new Set((doc.pages || []).flatMap((page) => page.slice(1)))];
 
+// One call for a whole profile: its questions, their parents and every option (backend POST /api/v1/question/bundle).
+// Opening a profile used to make one call per question and one per option list (8 to 220 calls, slow on the live site).
+// An API without the bundle route answers 404, and the old way below runs instead.
+async function bundle(names) {
+  try {
+    const resp = await call('POST', '/api/v1/question/bundle', { names, skipOptions: [...LAZY_SOURCES] });
+    const b = Array.isArray(resp.data) ? resp.data[0] : resp.data;
+    if (b && Array.isArray(b.questions) && Array.isArray(b.options)) return b;
+  } catch { /* older API */ }
+  return null;
+}
+
 async function collect(doc, extra) {
+  const one = await bundle([...namesOf(doc), ...extra]);
+  if (one) return { questions: one.questions, options: one.options };
   const seen = new Set();
   const questions = [];
   let queue = [...namesOf(doc), ...extra];
@@ -95,7 +113,9 @@ function sourceFile(path) {
   if (!sourceCache.has(path)) {
     sourceCache.set(path, (async () => {
       const names = ['country', ...FILE_OPTIONS[path]];
-      const options = (await pool(names, 4, optionsOf)).flat();
+      // every list in one call (POST /api/v1/option filters by a list of questions); one call per list on an older API
+      const options = await call('POST', '/api/v1/option', { question: names }).then((r) => (Array.isArray(r.data) ? r.data : null)).catch(() => null)
+        || (await pool(names, 4, optionsOf)).flat();
       return JSON.parse(emptyBuild(options)[path]);
     })().catch((error) => { sourceCache.delete(path); throw error; }));
   }
@@ -266,6 +286,7 @@ export async function boot() {
     host().progress ? host().progress() : { completed: {} },
   ]);
   rawFound = { ...(me.data || {}) };
+  rawFound.country = upperCountry(rawFound.country);
   const answers = {};
   for (const p of skeleton.profiles) {
     const own = {};

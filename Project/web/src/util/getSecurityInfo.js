@@ -1,5 +1,6 @@
 "use client"
 import { api } from "./"
+import ipCountry from "./ipCountry";
 class Telemetry {
   constructor(){
 
@@ -21,9 +22,9 @@ class Telemetry {
       })
     })
   }
+  // { country: "IN" or "", ip, source }: get-country, then the API's own lookup, then the time zone (util/ipCountry.js)
   async ip() {
-    let info = await api.get("/api/v1/get-country");
-    return info;
+    return ipCountry();
   }
   async timezone(type = "Name") {
     switch (type) {

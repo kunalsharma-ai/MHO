@@ -22,6 +22,7 @@ import { REFUSAL_TEXT } from "../../lib/guardian.js";
 import { pointsFor } from "../../lib/points.js";
 import { getSettings as qualitySettings } from "../../utils/qualitySettings.js";
 import { fillFromAccount } from "../../lib/accountAnswers.js";
+import { socialAnswersError } from "../../lib/socialLinks.js";
 Date.prototype.resetTime = function (type = "start") {
     if (type === "end") {
         this.setHours(23);
@@ -148,7 +149,7 @@ router
     // called by the member area right after a profile, survey or referral finished, so the credit shows at once
     .post("/points/sync", expressRoute(
         async req => {
-            const data = await pointsFor(req.user);
+            const data = await pointsFor(req.user, { fresh: true });
             return { message: data.added ? `${data.added} new reward${data.added === 1 ? "" : "s"} credited` : "", data };
         },
         userController
@@ -175,6 +176,9 @@ router
     .patch(`/answer`, expressRoute(
         async req => {
             let [message, data] = ["Updated successfully", []]
+            // social accounts: WhatsApp a number only, the others a profile link only (lib/socialLinks.js)
+            const socialProblem = socialAnswersError(req.body);
+            if (socialProblem) throw new Error(socialProblem);
             const questions = Object.keys(req.body);
             const answers = questions.map(fld => {
                 return {
@@ -505,4 +509,57 @@ router
         },
         responseController
     ))
+
+// The member changes their own name or mobile number on My Account. Each can be changed ONCE (Kunal, 2026-12-07);
+// after that the screen says so and a support ticket is the way. The sign-in email, date of birth and gender stay locked.
+//   PATCH /api/v1/me/details  { name: { first, last } }  or  { phone: "+91 98991 23321" }
+// Answers { status, message, data: [{ name, phone, selfEdits }] }.
+const NAME_PART = /^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,49}$/u;
+router.patch("/details", async (req, res) => {
+    const fail = (code, message) => res.status(code).json({ status: "error", message, data: [] });
+    try {
+        const { User } = await import("../../model/index.js");
+        const { parsePhoneNumberFromString } = await import("libphonenumber-js");
+        const me = await User.findById(req.user._id).select("name phone selfEdits").lean();
+        if (!me) return fail(404, "Account not found.");
+        const b = req.body || {};
+        const set = {};
+        const edits = me.selfEdits || {};
+        if (b.name !== undefined) {
+            if (edits.name) return fail(409, "You have already changed your name once. To change it again, please open a support ticket.");
+            const first = String(b.name?.first ?? "").replace(/\s+/g, " ").trim();
+            const last = String(b.name?.last ?? "").replace(/\s+/g, " ").trim();
+            if (!NAME_PART.test(first)) return fail(422, "Please enter your first name using letters only.");
+            if (last && !NAME_PART.test(last)) return fail(422, "Please enter your last name using letters only.");
+            if (first === (me.name?.first || "") && last === (me.name?.last || "")) return fail(422, "That is already your name.");
+            set["name.first"] = first;
+            set["name.last"] = last;
+            set["selfEdits.name"] = new Date();
+        }
+        if (b.phone !== undefined) {
+            if (edits.phone) return fail(409, "You have already changed your mobile number once. To change it again, please open a support ticket.");
+            const raw = String(b.phone ?? "").trim();
+            if (!/^\+?[\d\s()-]{6,20}$/.test(raw)) return fail(422, "Please enter your mobile number with the country code, digits only, for example +91 98765 43210.");
+            const p = parsePhoneNumberFromString(raw.startsWith("+") ? raw : `+${raw}`);
+            if (!p || !p.isValid()) return fail(422, "This mobile number is not valid. Please check the country code and the number.");
+            const e164 = p.format("E.164");
+            if (e164.replace(/^\+/, "") === String(me.phone || "").replace(/^\+/, "")) return fail(422, "That is already your mobile number.");
+            set.phone = e164;
+            set["isVerified.phone"] = "unverified";
+            set["selfEdits.phone"] = new Date();
+        }
+        if (!Object.keys(set).length) return fail(422, "Nothing to change.");
+        set.updatedAt = new Date();
+        // straight to the collection: the schema's phone setter and validator expect another format
+        await User.collection.updateOne({ _id: me._id }, { $set: set });
+        const after = await User.findById(me._id).select("name phone selfEdits").lean();
+        eventStream.emitEvent("user-updated", { ...req.user, name: after.name, phone: after.phone });
+        const what = b.name !== undefined && b.phone !== undefined ? "Your name and mobile number were" : b.name !== undefined ? "Your name was" : "Your mobile number was";
+        return res.json({ status: "success", message: `${what} changed. This change can be made only once.`, data: [{ name: after.name, phone: after.phone, selfEdits: after.selfEdits }] });
+    } catch (e) {
+        console.error("me/details:", e.message);
+        return fail(500, "It could not be saved. Please try again.");
+    }
+});
+
 export default router;

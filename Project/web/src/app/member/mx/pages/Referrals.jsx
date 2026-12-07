@@ -101,6 +101,15 @@ function Invite({ onSent }) {
   );
 }
 
+// the website footer's pages (Project/frontend-1/src/config/site.js), shown when the API cannot list them
+const FALLBACK_SOCIALS = [
+  { platform: "Instagram", link: "https://www.instagram.com/myhealthopinions/", points: 50 },
+  { platform: "Facebook", link: "https://www.facebook.com/myhealthopinions/", points: 50 },
+  { platform: "LinkedIn", link: "https://www.linkedin.com/company/myhealthopinions/", points: 50 },
+  { platform: "YouTube", link: "https://www.youtube.com/@MyHealthOpinions", points: 50 },
+  { platform: "Twitter", link: "https://x.com/MHO_Community", points: 50 },
+];
+
 function FollowUs() {
   const toast = useToast();
   const [socials, setSocials] = React.useState(null);
@@ -109,7 +118,14 @@ function FollowUs() {
   const [shot, setShot] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState("");
-  React.useEffect(() => { api.get("/api/v1/socials").then((r) => setSocials(Array.isArray(r?.data) ? r.data : [])).catch(() => setSocials([])); }, []);
+  // MHO's pages and the member's own status (backend routes/api/Socials.js). If the server cannot list them, the
+  // official pages are still shown, so the dashboard's "Follow MHO on social media" never lands on an empty page.
+  const [offline, setOffline] = React.useState(false);
+  React.useEffect(() => {
+    api.get("/api/v1/socials")
+      .then((r) => { const l = r?.status === "success" && Array.isArray(r?.data) ? r.data : []; setOffline(!l.length); setSocials(l.length ? l : FALLBACK_SOCIALS); })
+      .catch(() => { setOffline(true); setSocials(FALLBACK_SOCIALS); });
+  }, []);
   const close = () => { setPick(null); setSid(""); setShot(null); setErr(""); };
   const submit = async (e) => {
     e.preventDefault();
@@ -138,7 +154,8 @@ function FollowUs() {
   return (
     <section className="mx-card" id="follow" aria-labelledby="mx-fu-h" style={{ scrollMarginTop: 96 }}>
       <div className="mx-sec-h"><div><span className="mx-eyebrow">Bonus points</span><h2 id="mx-fu-h" style={{ marginTop: 6 }}>Follow MHO on social media</h2>
-        <p>Follow us, then send your handle and a screenshot. Points are added after an admin verifies it.</p></div></div>
+        <p>Follow us, then send your handle and a screenshot. Points are added after an admin verifies it.</p>
+        {offline && <p className="mx-muted" style={{ fontSize: 13.5 }}>Sending a follow for verification is not available right now. You can still follow us; please come back later to claim your points.</p>}</div></div>
       <div className="mx-shortcuts">
         {socials.map((s) => {
           const st = String(s.status || "").toLowerCase();
@@ -150,7 +167,7 @@ function FollowUs() {
               <span>{done ? `${s.points || ""} points awarded` : st === "pending" ? "Waiting for verification" : s.points ? `+${s.points} points` : "Bonus points"}</span>
               <div className="mx-row">
                 {s.link && <a className="mx-btn sm ghost" href={s.link} target="_blank" rel="noopener noreferrer">Open <Icon name="external" size={14} /></a>}
-                {!done && st !== "pending" && <button type="button" className="mx-btn sm" onClick={() => setPick(s)}>Verify</button>}
+                {!offline && !done && st !== "pending" && <button type="button" className="mx-btn sm" onClick={() => setPick(s)}>Verify</button>}
               </div>
             </div>
           );

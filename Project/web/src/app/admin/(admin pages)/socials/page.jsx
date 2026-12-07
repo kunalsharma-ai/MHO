@@ -329,6 +329,9 @@ function ManageReward() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [users, setUsers] = React.useState([{}]);
   const [open, setOpen] = React.useState({ open: false, id: null });
+  const [n, setN] = React.useState(0);
+  const [decision, setDecision] = React.useState("");
+  const [shot, setShot] = React.useState(null);
   React.useEffect(() => {
     loadData(
       api.get(`/api/v1/follow-social/verify`),
@@ -339,7 +342,26 @@ function ManageReward() {
         // isLoading=false
       },
     );
-  }, []);
+  }, [n]);
+  // the screenshot is read with the admin's sign-in (GET /api/v1/follow-social/screenshot/:id), then shown from memory
+  React.useEffect(() => {
+    setDecision("");
+    if (!open.id) return setShot(null);
+    let url = null;
+    let token = "";
+    try { token = localStorage.getItem("token") || ""; } catch (e) { /* storage blocked */ }
+    fetch(`/api/v1/follow-social/screenshot/${open.id}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "same-origin" })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => { if (b) { url = URL.createObjectURL(b); setShot(url); } else setShot(null); })
+      .catch(() => setShot(null));
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [open.id]);
+  const decide = async () => {
+    if (!open.id || !decision) return;
+    useToast(await api.patch(`/api/v1/follow-social/verify/${open.id}`, { status: decision }));
+    setOpen({ open: false, id: null });
+    setN((x) => x + 1);
+  };
   // return <pre>{JSON.stringify(users,null,2)}</pre>
   return (
     <Page.Box
@@ -407,7 +429,7 @@ function ManageReward() {
                   color={
                     d.status === "approved"
                       ? "success"
-                      : d.status === "declined"
+                      : d.status === "rejected"
                         ? "error"
                         : "warning"
                   }
@@ -457,14 +479,12 @@ function ManageReward() {
         onClose={() => setOpen({ open: false, id: null })}
       >
         <Page.Box p={2}>
-          <img
-            src={`/social/screenshots/${open.id}`}
-            style={{ maxWidth: "100%" }}
-          />
+          {shot ? <img src={shot} alt="Screenshot sent by the member" style={{ maxWidth: "100%" }} /> : <Page.Text>The screenshot could not be loaded.</Page.Text>}
           <Grid size={12} justifyContent="flex-end" spacing={2} container p={2}>
             <Page.Select
               label="status"
-              onChange={() => {}}
+              value={decision}
+              onChange={(e) => setDecision(e?.target?.value ?? e)}
               options={[
                 { label: "Approve", value: "approve" },
                 { label: "Reject", value: "reject" },
@@ -479,9 +499,8 @@ function ManageReward() {
                 Cancel
               </Page.MuiButton>
               <Page.MuiButton
-                onClick={() => {
-                  setOpen({ open: false, id: null });
-                }}
+                onClick={decide}
+                disabled={!decision}
                 variant="contained"
                 sx={{ textTransform: "none" }}
               >

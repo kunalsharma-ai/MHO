@@ -482,6 +482,9 @@ textarea.mx-input { min-height: 130px; resize: vertical; line-height: 1.5; }
 .mx-kv > div { padding: 12px 14px; border-radius: 14px; background: var(--field); border: 1px solid var(--line); display: grid; gap: 3px; min-width: 0; }
 .mx-kv small { font-size: 11.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .mx-kv b { font-size: 15px; overflow-wrap: anywhere; }
+.mx-kv > .mx-once { gap: 8px; align-content: start; }
+.mx-once > div { display: grid; gap: 3px; }
+.mx-once .mx-btn { justify-self: start; }
 .mx-acc { border-radius: 18px; border: 1px solid var(--line); background: var(--field); overflow: hidden; }
 .mx-acc + .mx-acc { margin-top: 10px; }
 .mx-acc > button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 0; background: none; cursor: pointer; text-align: left; font-weight: 750; font-size: 15px; color: var(--ink); }

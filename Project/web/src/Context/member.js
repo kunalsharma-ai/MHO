@@ -51,7 +51,7 @@ class ValidUser {
   async journey() {
     try {
       const temp = await api.get(`/api/v1/me/journey`);
-      if (temp?.status === "success" && temp.data && temp.data.next) return temp.data;
+      if (temp?.status === "success" && temp.data && temp.data.next) return (this.lastJourney = temp.data);
     } catch (error) {
       /* older API */
     }
@@ -149,12 +149,18 @@ export function MemberProvider({ children }) {
       });
   }, []);
 
+  // The member is read (with /me and /me/journey) when the app opens, after Reload(), and when moving between the
+  // member area, the admin area and the public pages. It used to be read again on EVERY page change, three calls in a
+  // row before each member page could settle, which made every section of the member area slow to open.
+  const area = typeof pathname === "string" ? pathname.split("/")[1] || "" : "";
+  const journeyRef = React.useRef(null);
   useEffect(() => {
     setIsLoading(true);
     loadUserInfo()
       .then(async (resp) => {
         let user = new ValidUser(resp, router);
         const stay = await user.allowAccess(pathname);
+        journeyRef.current = user.lastJourney || null;
         updateMe(resp);
         if (stay) setReady(true);
       })
@@ -165,7 +171,14 @@ export function MemberProvider({ children }) {
       .finally(() => {
         setIsLoading(false);
       });
-  }, [reload, pathname]);
+  }, [reload, area]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // inside the member area: a teen still waiting for a parent's approval stays on the Family page (no extra calls)
+  useEffect(() => {
+    if (journeyRef.current?.next === "guardian" && typeof pathname === "string" && pathname.startsWith("/member") && !pathname.startsWith("/member/guardian")) {
+      router.replace("/member/guardian");
+    }
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isLoading || !Boolean(me)) return () => {};

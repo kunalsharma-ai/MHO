@@ -17,6 +17,9 @@ const low = (s) => String(s ?? '').trim().toLowerCase();
 export const asArray = (v) => (Array.isArray(v) ? v : v == null || v === '' ? [] : [v]);
 
 export function createContext(data, answers, geo) {
+  // a country code saved in small letters ("in", older forms) is the bank's "IN" (geo files and option lists)
+  const c = answers?.country?.v;
+  if (typeof c === 'string' && /^[a-z]{2}$/.test(c)) answers = { ...answers, country: { ...answers.country, v: c.toUpperCase() } };
   return { data, answers, geo, memo: new Map(), optMemo: new Map() };
 }
 
@@ -62,8 +65,10 @@ function computeOptions(ctx, name) {
   q.options.forEach((o, i) => {
     const [l, v, pv] = o;
     if (pv) {
-      if (parentVals === null) parentVals = q.parent && visible(ctx, q.parent) ? asArray(A[q.parent]?.v) : [];
-      if (!pv.some((x) => parentVals.includes(x))) return;
+      if (parentVals === null) parentVals = q.parent && visible(ctx, q.parent) ? asArray(A[q.parent]?.v).map(low) : [];
+      // case-insensitive, like the server (lib/profileStatus.js): a country saved as "in" at sign-up still opens
+      // the revenue bands listed for "IN" (the Professional profile showed 100% while the server waited on it)
+      if (!pv.some((x) => parentVals.includes(low(x)))) return;
     }
     list.push({ l, v, i, other: otherSet.has(i), excl: exclSet.has(i) });
   });

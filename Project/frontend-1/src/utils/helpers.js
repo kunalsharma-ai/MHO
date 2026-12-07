@@ -1,5 +1,6 @@
 // Validation, storage, sound, API and analytics helpers (browser-safe; all guarded for SSR).
 import { API, PREVIEW_FORMS, PREVIEW_ACCOUNT, ANALYTICS, MIN_AGE } from '../config/site.js';
+import ipCountry from './ipCountry.js';
 import { phoneLengthFor } from '../data/countries.js';
 import { isSoundEnabled } from '../i18n/soundPrefs.js';
 
@@ -243,15 +244,10 @@ export async function apiRequest(method, url, body) {
  */
 export async function detectCountry() {
   if (PREVIEW_ACCOUNT) return '';
-  try {
-    const res = await fetch(API.country, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-    if (!res.ok) return '';
-    const data = await res.json();
-    const code = String(data?.country || data?.data?.country || '').trim().toLowerCase();
-    return /^[a-z]{2}$/.test(code) ? code : '';
-  } catch {
-    return '';
-  }
+  // get-country first, then the API's own lookup, then the time zone (utils/ipCountry.js): the security service that
+  // answers get-country is not always running on the server, and then nothing was pre-filled
+  const { country } = await ipCountry();
+  return country ? country.toLowerCase() : '';
 }
 
 /**
