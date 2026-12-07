@@ -110,3 +110,28 @@ export async function sendParentApprovalMail(minor, link, code) {
         return false;
     }
 }
+
+/**
+ * Sends a support mailer (Project/mailer/support/<template>.liquid) to each address, through the same email-template
+ * and email services as every other mail. Resolves to the addresses it reached. Used by the website's Live help chat and
+ * Contact form (#100), which tell the support team about a visitor's question.
+ */
+export async function sendSupportMail(template, to, subject, data, origin) {
+    const list = [...new Set([].concat(to || []).map((x) => String(x || "").trim().toLowerCase()).filter(Boolean))];
+    if (process.env.NODE_ENV === "test") {
+        if (testMailFailure.on) return [];
+        for (const one of list) testOutbox.push({ to: one, segment: "support", template, subject, data });
+        return list;
+    }
+    const reached = [];
+    for (const one of list) {
+        try {
+            await deliver("support", template, one, subject, data, origin);
+            reached.push(one);
+        } catch (error) {
+            fsLogger.Log(`Mail support/${template} failed: ${error.message}`);
+            console.error(`[mail] support/${template} failed: ${error.message}`);
+        }
+    }
+    return reached;
+}

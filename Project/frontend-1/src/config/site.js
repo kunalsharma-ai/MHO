@@ -34,7 +34,9 @@ export const whatsappLink = (text = 'Hi MyHealthOpinions team, I have a question
 
 // Backend endpoints. They are served by the hosting backend, NOT by this repository.
 export const API = {
-  enquiry: env('ENQUIRY_URL', '/api/enquiry'),
+  // Live help chat: POST { name, email, phone, country, topic, message, source, page }. The old default /api/enquiry
+  // had no route behind it, so chat questions never reached the team (#100).
+  enquiry: env('ENQUIRY_URL', '/api/v1/enquiry'),
   contact: env('CONTACT_URL', '/api/v1/contact'), // Contact page form: POST { name, email, phone, topic, message, source }
   // Account endpoints of the working backend (same ones web-1 uses). They are same-origin: the backend
   // identifies the site by the Host header, so this site and /api/v1 must be served from one domain.

@@ -74,7 +74,7 @@ export async function profileStatus(user) {
     // fields kept on the user record count as answered
     const home = (user.address || []).find((a) => a.tag === "home") || user.address?.[0] || {};
     Object.assign(ans, {
-        fullname: [user.name?.first, user.name?.last].filter(Boolean).join(" "),
+        fullname: [user.name?.first, user.name?.middle, user.name?.last].filter(Boolean).join(" "),
         mail: user.mail,
         dob: user.dob ? String(user.dob) : "",
         gender: ans.gender ?? user.gender ?? "",

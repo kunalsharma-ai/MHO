@@ -43,7 +43,7 @@ router.get("/consent", noStore, wrap(async (req, res) => {
         status: journey.consent?.status,
         required: REQUIRED_APPROVALS,
         optional: OPTIONAL_APPROVALS,
-        member: { id: req.user.respondentID || String(req.user._id).slice(-8).toUpperCase(), firstName: req.user.name?.first || "", lastName: req.user.name?.last || "" },
+        member: { id: req.user.respondentID || String(req.user._id).slice(-8).toUpperCase(), firstName: req.user.name?.first || "", middleName: req.user.name?.middle || "", lastName: req.user.name?.last || "" },
         continueUrl: segment.dashboard,
     });
 }));

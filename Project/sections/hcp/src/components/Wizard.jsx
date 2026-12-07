@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
+import { whenSaved } from '../lib/bridge.js';
 import { useI18n } from '../i18n/index.jsx';
 import {
   PROFILE_BY_SLUG, QUESTIONS, visibleQuestions, makeGetter, resolveOptions, subscribeLazy,
@@ -98,6 +99,9 @@ export default function Wizard({ slug, editFrom, onClose, onOpen }) {
   const [badBox, setBadBox] = useState(null);
   const [shake, setShake] = useState(0);
   const [done, setDone] = useState(null); // { earned }
+  const [saving, setSavingState] = useState(false);
+  const savingRef = useRef(false);
+  const setSaving = (v) => { savingRef.current = v; setSavingState(v); }; // #106: waiting for the server after the last question
   const [ready, setReady] = useState(false);
   const autoTimer = useRef(null);
   const pendingRef = useRef(null);
@@ -145,14 +149,21 @@ export default function Wizard({ slug, editFrom, onClose, onOpen }) {
     if (finalVis.includes('fullname') && d[PARTS]) clean[PARTS] = d[PARTS];
     dispatch({ type: 'replaceAnswers', slug, values: clean });
     if (!wasCompleted) dispatch({ type: 'complete', slug });
-    fanfare(meta.fx);
-    setDone({ earned: !wasCompleted });
+    // #106: the server can take a while with the last answer, so the finish button shows a saving state until it
+    // answers (at most 20 seconds; the answer queue still retries a slow save).
+    setSaving(true);
+    Promise.race([whenSaved(), new Promise((r) => setTimeout(r, 20000))]).then(() => {
+      setSaving(false);
+      fanfare(meta.fx);
+      setDone({ earned: !wasCompleted });
+    });
   }, [dispatch, slug, state.answers, wasCompleted, meta.fx, i18n.lang]);
 
   const fail = (err, box = null) => { setError(err); setBadBox(box); setShake((s) => s + 1); sfx('error'); };
 
   const goNext = useCallback((d0 = draft, opts = {}) => {
     clearTimeout(autoTimer.current);
+    if (savingRef.current) return;
     let d = d0;
     if (isEmpty(d[current]) && pendingRef.current) {
       const v = pendingRef.current();
@@ -307,16 +318,16 @@ export default function Wizard({ slug, editFrom, onClose, onOpen }) {
           </div>
 
           <footer className="wiz-foot">
-            <button type="button" className="btn ghost" onClick={goBack} disabled={i === 0}><span aria-hidden="true">←</span> <span className="bt">{t('back')}</span></button>
+            <button type="button" className="btn ghost" onClick={goBack} disabled={i === 0 || saving}><span aria-hidden="true">←</span> <span className="bt">{t('back')}</span></button>
             <div className="wf-r">
-              {q.optional && isEmpty(value) && !isLast && (
+              {q.optional && isEmpty(value) && !isLast && !saving && (
                 <button type="button" className="btn ghost" onClick={() => goNext()}>{t('skipQuestion')}</button>
               )}
-              {canSaveAll && !isLast && (
+              {canSaveAll && !isLast && !saving && (
                 <button type="button" className="btn ghost save-all" onClick={() => goNext(draft, { saveAll: true })}>💾 <span className="bt">{t('saveFinish')}</span></button>
               )}
-              <button type="button" className={'btn primary btn--next' + (ready ? ' ready' : '')} onClick={() => goNext()}>
-                {isLast ? (editing ? `💾 ${t('saveFinish')}` : `🏁 ${t('finish')}`) : <>{t('next')} <span aria-hidden="true">→</span></>}
+              <button type="button" className={'btn primary btn--next' + (ready ? ' ready' : '') + (saving ? ' is-saving' : '')} onClick={() => goNext()} disabled={saving} aria-busy={saving || undefined}>
+                {saving ? <><span className="btn-spin" aria-hidden="true" /> {t('saving')}</> : isLast ? (editing ? `💾 ${t('saveFinish')}` : `🏁 ${t('finish')}`) : <>{t('next')} <span aria-hidden="true">→</span></>}
               </button>
             </div>
           </footer>

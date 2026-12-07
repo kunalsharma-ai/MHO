@@ -16,6 +16,11 @@ import { rewardOf } from '../lib/rewards.js';
 
 const Celebration = lazy(() => import('./Celebration.jsx'));
 
+// #106: the server can take a while to save the last answer of a profile, so the finish click shows a saving state
+// until it answers (at most 20 seconds; a slow or failed save is still retried by the answer queue).
+const SAVE_WAIT = 20000;
+const settle = (p) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, SAVE_WAIT))]);
+
 export default function Runner({ survey, profileId, mode, startAt, answers, meta, nextAfter, onClose, onOpen }) {
   const { t, tc, lang } = useI18n();
   const profile = survey.profiles.find((p) => p.id === profileId);
@@ -75,7 +80,8 @@ export default function Runner({ survey, profileId, mode, startAt, answers, meta
       if (first) {
         window.dispatchEvent(new CustomEvent('mho:complete', { detail: { id: profile.id, kind: kindOf(profile.id) } }));
       }
-      submitProfile({
+      setView('saving');
+      settle(submitProfile({
         profile: profile.id,
         kind: kindOf(profile.id),
         reward: first ? rewardOf(profile.id) : { pts: 0, qs: 0 },
@@ -83,9 +89,10 @@ export default function Runner({ survey, profileId, mode, startAt, answers, meta
         language: lang,
         completedAt: new Date().toISOString(),
         answers: exportAnswers(c, s),
+      })).then(() => {
+        sound.celebrate(profile.id);
+        setView('celebrate');
       });
-      sound.celebrate(profile.id);
-      setView('celebrate');
     },
     [profile, lang]
   );
@@ -209,6 +216,13 @@ export default function Runner({ survey, profileId, mode, startAt, answers, meta
             isLast={!edit && idx === nav.length - 1}
             step={t('run.count', { i: idx + 1, n: shownTotal })}
           />
+        )}
+
+        {view === 'saving' && (
+          <div className="q-card center run-saving" role="status" aria-live="polite">
+            <span className="run-saving-spin" aria-hidden="true" />
+            <h3 className="q-label">{t('run.saving')}</h3>
+          </div>
         )}
 
         {view === 'empty' && (

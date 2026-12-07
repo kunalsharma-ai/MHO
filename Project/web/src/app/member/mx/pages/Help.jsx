@@ -2,12 +2,13 @@
 // Help & Support: the FAQ (unchanged answers), the member's tickets and a form to open a new one.
 //   tickets   POST /api/v1/support {"issueRaisedBy.email": <member email>}
 //   create    PUT  /api/v1/support {subject, description, attachments}; images through /api/v1/upload/image
-//   open      /member/support/open?ticket=<id> (the existing ticket conversation page)
+//   open      GET /api/v1/support/<id> and GET /api/v1/support/<id>/reply, reply PUT /api/v1/support/<id>/reply, shown
+//             here in the member area's own layout (#101; /member/support/open?ticket=<id> now comes here too)
 import React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/util";
-import { useMx } from "../data";
+import { useMx, initials } from "../data";
 import { PageHead } from "../parts";
 import { Icon, Tabs, Empty, Field, useToast, apiOk, apiMessage, fmtDate, cap } from "../kit";
 import { faqs } from "../faqs";
@@ -37,7 +38,118 @@ function Faq() {
   );
 }
 
-function Tickets({ onNew, reloadKey }) {
+// Ticket text from the team console is HTML; show it as plain text with its paragraphs and line breaks
+const plain = (html) => String(html || "")
+  .replace(/<\s*br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, "")
+  .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
+  .replace(/\n{3,}/g, "\n\n").trim();
+const isClosed = (t) => String(t?.status || "").toLowerCase() === "closed";
+const statusLabel = (t) => (isClosed(t) ? "Closed" : String(t?.status || "").toLowerCase() === "in progress" ? "In progress" : cap(t?.status || "open"));
+
+function Attachments({ list }) {
+  if (!list?.length) return null;
+  return (
+    <ul className="mx-row" style={{ listStyle: "none", padding: 0, margin: "8px 0 0", flexWrap: "wrap" }}>
+      {list.map((u, i) => <li key={u + i}><a className="mx-chip" href={u} target="_blank" rel="noopener noreferrer"><Icon name="link" size={13} />Attachment {i + 1}</a></li>)}
+    </ul>
+  );
+}
+
+/** One ticket and its replies, in the member area's layout (#101; it used to open the old admin console page). */
+function TicketThread({ id, onBack }) {
+  const { member } = useMx();
+  const toast = useToast();
+  const [t, setT] = React.useState(null);
+  const [replies, setReplies] = React.useState([]);
+  const [err, setErr] = React.useState("");
+  const [text, setText] = React.useState("");
+  const [files, setFiles] = React.useState([]);
+  const [uploading, setUploading] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const load = React.useCallback(async () => {
+    try {
+      const [a, b] = await Promise.all([api.get(`/api/v1/support/${encodeURIComponent(id)}`), api.get(`/api/v1/support/${encodeURIComponent(id)}/reply`)]);
+      if (!apiOk(a) || !a.data?._id) { setErr(apiMessage(a, "This ticket could not be opened.")); return; }
+      setT(a.data);
+      // oldest first, like a conversation
+      setReplies((Array.isArray(b?.data) ? b.data : []).slice().sort((x, y) => new Date(x.createdAt) - new Date(y.createdAt)));
+    } catch (e) { setErr("This ticket could not be opened."); }
+  }, [id]);
+  React.useEffect(() => { load(); }, [load]);
+  const upload = async (list) => {
+    setUploading(true); setErr("");
+    for (const f of list) {
+      if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { setErr("Attachments must be JPG, PNG or WebP images."); continue; }
+      const fd = new FormData(); fd.append("file", f);
+      try {
+        const r = await api.post("/api/v1/upload/image", fd);
+        if (apiOk(r) && r.file?.url) setFiles((x) => [...x, { name: f.name, url: r.file.url }]);
+        else setErr(apiMessage(r, `${f.name} could not be uploaded.`));
+      } catch (e) { setErr(`${f.name} could not be uploaded.`); }
+    }
+    setUploading(false);
+  };
+  const send = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true); setErr("");
+    try {
+      const message = text.trim().split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
+      const r = await api.put(`/api/v1/support/${encodeURIComponent(id)}/reply`, { message, attachments: files.map((f) => f.url) });
+      if (apiOk(r)) { setText(""); setFiles([]); toast("Your reply was sent."); await load(); }
+      else setErr(apiMessage(r, "Your reply could not be sent."));
+    } catch (x) { setErr("Your reply could not be sent. Please try again."); }
+    setBusy(false);
+  };
+  const back = <button type="button" className="mx-btn sm ghost" onClick={onBack}><Icon name="arrow" size={14} style={{ transform: "scaleX(-1)" }} />All tickets</button>;
+  if (!t) return <>{back}{err ? <div className="mx-alert bad" role="alert" style={{ marginTop: 12 }}><Icon name="alert" size={18} />{err}</div> : <div className="mx-skel" style={{ marginTop: 12 }} />}</>;
+  const mineId = String(member?._id || "");
+  const fromMe = (c) => String(c?.created?.By?._id || c?.created?.By || "") === mineId;
+  const author = (c) => (fromMe(c) ? "You" : [c?.created?.By?.name?.first, c?.created?.By?.name?.last].filter(Boolean).join(" ") || "Support team");
+  const messages = [
+    { key: "first", me: true, who: "You", at: t.createdAt, body: plain(t.description), files: t.attachments },
+    ...replies.map((c) => ({ key: c._id, me: fromMe(c), who: author(c), at: c.createdAt, body: plain(c.message), files: c.attachments })),
+  ];
+  return (
+    <div className="mx-thread">
+      <div className="mx-spread" style={{ marginBottom: 12 }}>{back}<span className={`mx-chip ${isClosed(t) ? "" : "info"}`}>{statusLabel(t)}</span></div>
+      <h2 style={{ fontSize: 18, marginBottom: 4 }}>{t.subject || "Support ticket"}</h2>
+      <p className="mx-muted small" style={{ marginBottom: 12 }}>Ticket {t.ticketNo || "—"} · opened {fmtDate(t.createdAt)}</p>
+      <ol className="mx-bubbles">
+        {messages.map((m, i) => (
+          <li key={m.key} className={m.me ? "me" : "team"} style={{ "--i": i }}>
+            <span className="who">{m.me ? initials(member) : <Icon name="help" size={16} />}</span>
+            <div><b>{m.who}</b><small>{fmtDate(m.at)}</small><p style={{ whiteSpace: "pre-line" }}>{m.body || "—"}</p><Attachments list={m.files} /></div>
+          </li>
+        ))}
+      </ol>
+      {replies.length === 0 && <div className="mx-alert" style={{ marginBottom: 12 }}><Icon name="clock" size={18} />Our team has your ticket and will reply here and by email.</div>}
+      {err && <div className="mx-alert bad" role="alert" style={{ marginBottom: 12 }}><Icon name="alert" size={18} />{err}</div>}
+      {isClosed(t) ? (
+        <div className="mx-alert"><Icon name="clock" size={18} />This ticket is closed. If you still need help, please open a new ticket.</div>
+      ) : (
+        <form className="mx-compose" onSubmit={send}>
+          <label className="sr" htmlFor={`mx-t-reply-${t._id}`}>Your reply</label>
+          <textarea id={`mx-t-reply-${t._id}`} className="mx-input" rows={2} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} placeholder="Write a reply…" />
+          <label className="mx-btn ghost" style={{ cursor: "pointer" }} title="Add a screenshot">
+            <Icon name="upload" size={16} /><span className="sr">Add a screenshot</span>
+            <input type="file" className="sr" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { upload([...(e.target.files || [])]); e.target.value = ""; }} disabled={uploading} />
+          </label>
+          <button type="submit" className="mx-btn" disabled={busy || uploading || !text.trim()}><Icon name="send" size={16} />{busy ? "Sending…" : "Send"}</button>
+        </form>
+      )}
+      {files.length > 0 && (
+        <ul className="mx-row" style={{ listStyle: "none", padding: 0, margin: "10px 0 0" }}>
+          {files.map((f, i) => <li key={f.url} className="mx-chip">{f.name}<button type="button" onClick={() => setFiles(files.filter((_, k) => k !== i))} aria-label={`Remove ${f.name}`} style={{ border: 0, background: "none", cursor: "pointer", color: "inherit" }}><Icon name="x" size={13} /></button></li>)}
+        </ul>
+      )}
+      {uploading && <p className="mx-muted small" style={{ marginTop: 8 }}>Uploading…</p>}
+      <p className="mx-muted small" style={{ marginTop: 10 }}>Please do not include medical details, diagnoses or other health information in a support ticket.</p>
+    </div>
+  );
+}
+
+function Tickets({ onNew, onOpen, reloadKey }) {
   const { member } = useMx();
   const [state, setState] = React.useState({ loading: true, list: [], error: false });
   const [status, setStatus] = React.useState("all");
@@ -49,7 +161,6 @@ function Tickets({ onNew, reloadKey }) {
       .catch(() => live && setState({ loading: false, list: [], error: true }));
     return () => { live = false; };
   }, [member?.mail, reloadKey]);
-  const isClosed = (t) => String(t.status || "").toLowerCase() === "closed";
   const list = state.list.filter((t) => status === "all" || (status === "closed" ? isClosed(t) : !isClosed(t)));
   return (
     <>
@@ -71,8 +182,8 @@ function Tickets({ onNew, reloadKey }) {
                   <td data-l="Ticket"><b>{t.ticketNo || "—"}</b></td>
                   <td data-l="Subject">{t.subject}</td>
                   <td data-l="Created">{fmtDate(t.createdAt)}</td>
-                  <td data-l="Status"><span className={`mx-chip ${isClosed(t) ? "" : "info"}`}>{cap(t.status || "open")}</span></td>
-                  <td data-l="Open"><Link className="mx-btn sm ghost" href={`/member/support/open?ticket=${t._id}`}>View replies</Link></td>
+                  <td data-l="Status"><span className={`mx-chip ${isClosed(t) ? "" : "info"}`}>{statusLabel(t)}</span></td>
+                  <td data-l="Open"><button type="button" className="mx-btn sm ghost" onClick={() => onOpen(t._id)}>View replies</button></td>
                 </tr>
               ))}
             </tbody>
@@ -146,13 +257,15 @@ function NewTicket({ onDone, preset }) {
 function HelpInner() {
   const { panel } = useMx();
   const params = useSearchParams();
-  const [tab, setTab] = React.useState(params?.get("tab") === "new" ? "new" : params?.get("tab") === "tickets" ? "tickets" : "faq");
+  const [tab, setTab] = React.useState(params?.get("tab") === "new" ? "new" : params?.get("tab") === "tickets" || params?.get("ticket") ? "tickets" : "faq");
+  // a ticket of the panel's own help desk, opened in this page (?ticket=<id>, also from /member/support/open)
+  const [own, setOwn] = React.useState(params?.get("ticket") || null);
   const [rk, setRk] = React.useState(0);
   // While MADP's automated help desk is on (GET /api/v1/helpdesk/status), the three tabs use it; otherwise the
   // panel's own FAQ and tickets, exactly as before.
   const desk = useHelpdesk();
   const [ticket, setTicket] = React.useState(null);
-  const go = (t) => { setTicket(null); setTab(t); };
+  const go = (t) => { setTicket(null); setOwn(null); setTab(t); };
   return (
     <>
       <PageHead icon="help" title="Help & Support" art={pageArt(panel, "help")}
@@ -175,7 +288,9 @@ function HelpInner() {
         ) : (
           <>
             {tab === "faq" && <Faq />}
-            {tab === "tickets" && <Tickets reloadKey={rk} onNew={() => setTab("new")} />}
+            {tab === "tickets" && (own
+              ? <TicketThread id={own} onBack={() => { setOwn(null); setRk((x) => x + 1); }} />
+              : <Tickets reloadKey={rk} onNew={() => setTab("new")} onOpen={setOwn} />)}
             {tab === "new" && <NewTicket preset={params?.get("subject") || ""} onDone={() => { setRk((x) => x + 1); setTab("tickets"); }} />}
           </>
         )}

@@ -79,6 +79,7 @@ const base = {
     next: 'Next',
     finish: 'Finish',
     saveFinish: 'Save & finish',
+    saving: 'Saving your answers…',
     questionOf: 'Question {i} of {n}',
     savedAuto: 'Saved',
     optional: 'Optional',
