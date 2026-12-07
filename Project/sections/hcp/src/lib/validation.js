@@ -5,6 +5,13 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
 const URL_RE = /^https?:\/\/[^\s.]+\.[^\s]{2,}$/i;
 const HANDLE = /^@?[A-Za-z0-9._]{2,30}$/;
+const SOCIAL_SITES = {
+  socialX: [["x.com", "twitter.com"], "https://x.com/yourname"],
+  socialInstagram: [["instagram.com", "instagr.am"], "https://www.instagram.com/yourname"],
+  socialYoutube: [["youtube.com", "youtu.be"], "https://www.youtube.com/@yourchannel"],
+  socialLinkedin: [["linkedin.com", "lnkd.in"], "https://www.linkedin.com/in/yourname"],
+  socialFacebook: [["facebook.com", "fb.com", "fb.me"], "https://www.facebook.com/yourname"],
+};
 const LICENSE = /^[A-Za-z0-9/\- ]+$/;
 const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const SWIFT = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
@@ -90,6 +97,20 @@ export function validate(q, value, ctx = {}) {
     case 'linkedinCompany':
     case 'linkedinPerson':
       return /^https?:\/\/([a-z]{2,3}\.)?linkedin\.com\/(company|in|school|showcase)\/[^\s/]{2,}/i.test(s) ? null : { key: 'errLinkedin' };
+    // Social profiles take a link only (Kunal, 2026-12-07), the same check as the server (backend lib/socialLinks.js)
+    // and My Account > Social accounts: https:// + the platform's site + the member's own page.
+    case 'socialX':
+    case 'socialInstagram':
+    case 'socialYoutube':
+    case 'socialLinkedin':
+    case 'socialFacebook': {
+      const [hosts, ex] = SOCIAL_SITES[q.rule];
+      let u;
+      try { u = new URL(s); } catch { return { key: 'errSocialUrl', vars: { ex } }; }
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      if (!/^https?:$/.test(u.protocol) || !hosts.some((h) => host === h || host.endsWith('.' + h))) return { key: 'errSocialUrl', vars: { ex } };
+      return u.pathname.replace(/\/+$/, '') ? null : { key: 'errSocialUrl', vars: { ex } };
+    }
     case 'handle':
       return HANDLE.test(s) ? null : { key: 'errHandle' };
     case 'handleOrUrl':
