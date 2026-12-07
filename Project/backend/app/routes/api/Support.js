@@ -13,14 +13,39 @@ import {
     sendMail,
     Token
 } from "../../../utils/index.js"
+import { User as UserModel } from "../../model/index.js";
+import { ADMIN_ROLES } from "../../../utils/access.js";
 const router = express.Router();
+
+// Who may see which tickets (#101). Support staff (admin roles and agents) see every ticket of the site, as before.
+// A member sees, opens and replies to their own tickets only (raised with their sign-in email); before, any signed-in
+// member could list or open everyone's tickets. Answers for someone else's ticket look like a missing ticket.
+const STAFF = [...ADMIN_ROLES, "agent"];
+router.use(async (req, res, next) => {
+    try {
+        if (req.appClient) { req.supportScope = null; return next(); }
+        const me = await UserModel.findById(req.user?._id).select("+role mail").lean();
+        if (!me) return res.status(401).json({ status: "error", message: "Please log in again.", data: [] });
+        req.supportScope = STAFF.includes(String(me.role || "").toLowerCase()) ? null : String(me.mail || "").toLowerCase();
+        return next();
+    } catch (e) {
+        return res.status(500).json({ status: "error", message: "Something went wrong. Please try again.", data: [] });
+    }
+});
+const mine = (req, ticket) => !req.supportScope || String(ticket?.issueRaisedBy?.email || "").toLowerCase() === req.supportScope;
+async function ownTicket(req) {
+    const ticket = await supportController.read(req.params.id);
+    if (!ticket || !mine(req, ticket)) throw new Error("Ticket not found.");
+    return ticket;
+}
+
 router
     .route("/")
     .get(expressRoute(
         async req => {
             // showing all requests
             let message = ""
-            let data = await supportController.list({}, null, {
+            let data = await supportController.list(req.supportScope ? { "issueRaisedBy.email": req.supportScope } : {}, null, {
                 _id: -1
             });
             return { message, data };
@@ -31,7 +56,9 @@ router
         async req => {
             // showing all requests
             let message = ""
-            let data = await supportController.list({ ...req.body }, null, {
+            const filter = { ...req.body };
+            if (req.supportScope) filter["issueRaisedBy.email"] = req.supportScope;
+            let data = await supportController.list(filter, null, {
                 _id: -1
             });
             return { message, data };
@@ -51,7 +78,7 @@ router
                 priority = ""
             } = req.body;
             let issueRaisedBy;
-            if ("user" in req.body) {
+            if ("user" in req.body && !req.supportScope) {
                 const temp = await User.list({
                     mail: req.body.user
                 })
@@ -125,7 +152,7 @@ router
     .get(expressRoute(
         async req => {
             let message = "";
-            let data = await supportController.read(req.params.id)
+            let data = await ownTicket(req)
             return { message, data }
         },
         supportController
@@ -152,6 +179,7 @@ router
         async req => {
             let data = [];
             let message = "Successfully deleted";
+            if (req.supportScope) throw new Error("Ticket not found.");
 
             await supportController.delete(req.params.id);
             return { message, data }
@@ -162,7 +190,7 @@ router
     .route('/:id/reply')
     .get(expressRoute(
         async req => {
-            let ticket = await supportController.read(req.params.id)
+            let ticket = await ownTicket(req)
             let [message, data] = ["",
                 await supportController.conversation(ticket)
             ];
@@ -179,51 +207,56 @@ router
     ))
     .put(expressRoute(
         async req => {
-            let ticket = await supportController.read(req.params.id)
+            let ticket = await ownTicket(req)
             let [message, data] = [
                 "",
                 await supportController.reply(ticket, req.body)
             ];
-            let toUser = await getMailer(
-                "support",
-                "ticket-updated-user",
-                {
-                    user: ticket.issueRaisedBy,
-                    reply: data,
-                    repliedBy: req.user
-                }
-            )
+            // the reply is saved; a mail service that is down must not turn it into an error for the member (#101)
+            try {
+                let toUser = await getMailer(
+                    "support",
+                    "ticket-updated-user",
+                    {
+                        user: ticket.issueRaisedBy,
+                        reply: data,
+                        repliedBy: req.user
+                    }
+                )
 
 
-            await sendMail(
-                { origin: req.origin, "content-type": "application/json" },
-                ticket.issueRaisedBy.email,
-                "Re: My Health Opinions: Support Ticket Created",
-                toUser.data
-            )
-            User.request = req;
-            let teamMembers = await User.list({
-                role: {
-                    $in: ["admin", "root", "agent"]
-                }
-            })
-            let toTeam = await getMailer(
-                "support",
-                "ticket-updated-team",
-                {
-                    user: ticket.issueRaisedBy,
-                    reply: data,
-                    repliedBy: req.user
-                }
-            )
-            for (let index = 0; index < teamMembers.length; index++) {
-                const member = teamMembers[index];
                 await sendMail(
                     { origin: req.origin, "content-type": "application/json" },
-                    member.mail,
-                    "My Health Opinions: Support Ticket Created",
-                    toTeam.data
+                    ticket.issueRaisedBy.email,
+                    "Re: My Health Opinions: Support Ticket Created",
+                    toUser.data
                 )
+                User.request = req;
+                let teamMembers = await User.list({
+                    role: {
+                        $in: ["admin", "root", "agent"]
+                    }
+                })
+                let toTeam = await getMailer(
+                    "support",
+                    "ticket-updated-team",
+                    {
+                        user: ticket.issueRaisedBy,
+                        reply: data,
+                        repliedBy: req.user
+                    }
+                )
+                for (let index = 0; index < teamMembers.length; index++) {
+                    const member = teamMembers[index];
+                    await sendMail(
+                        { origin: req.origin, "content-type": "application/json" },
+                        member.mail,
+                        "My Health Opinions: Support Ticket Created",
+                        toTeam.data
+                    )
+                }
+            } catch (error) {
+                console.error("support reply mail:", error.message);
             }
 
             return { message, data }

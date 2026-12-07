@@ -17,7 +17,8 @@ class SupportController extends CrudController {
         this.#comments = new SupportCommentController(SupportComment);
     }
     async reply(ticket, data) {
-        if (ticket.status !== data.status) {
+        // a member's reply carries no status: keep the ticket's status (before, it was wiped)
+        if (data.status && ticket.status !== data.status) {
             await super.update(ticket._id, {
                 status: data.status
             })

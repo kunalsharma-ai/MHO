@@ -25,6 +25,7 @@ export default {
   'run.next': 'Continue',
   'run.skip': 'Skip',
   'run.finish': 'Finish',
+  'run.saving': 'Saving your answers…',
   'run.count': 'Question {i} of {n}',
   'run.specify': 'Please specify',
   'run.specifyPh': 'Type your answer here',

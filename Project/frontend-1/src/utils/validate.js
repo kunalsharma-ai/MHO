@@ -67,7 +67,7 @@ export function validatePhone(iso, raw = '') {
 
 // Field-level rules grouped by wizard step. Steps 1–2 are on /sign-up; steps 3–4 on /auth/password (the emailed link).
 export const STEP_FIELDS = {
-  1: ['memberType', 'firstName', 'lastName', 'gender', 'dob', 'country'],
+  1: ['memberType', 'firstName', 'middleName', 'lastName', 'gender', 'dob', 'country'],
   2: ['email', 'phone','captcha', 'agreeTerms'],
   3: ['password', 'confirm'],
   4: ['jobTitle', 'industry', 'companyEmail'],
@@ -78,6 +78,7 @@ export function validateSignup(v) {
   const e = {};
   if (!v.memberType) e.memberType = 'Choose how you are joining.';
   if (!NAME_RE.test((v.firstName || '').trim())) e.firstName = 'Enter your first name (letters only).';
+  if ((v.middleName || '').trim() && !NAME_RE.test(v.middleName.trim())) e.middleName = 'Middle name can use letters only (or leave it empty).';
   if (!NAME_RE.test((v.lastName || '').trim())) e.lastName = 'Enter your last name (letters only).';
   if (!GENDERS.includes(v.gender)) e.gender = 'Select your gender.';
   const dobErr = validateDob(v.dob);

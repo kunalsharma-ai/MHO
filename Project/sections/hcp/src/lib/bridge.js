@@ -187,13 +187,23 @@ export function saveValues(values) {
   return queue;
 }
 
-export async function complete(slug, points, quality) {
-  await queue;
-  try {
-    await host().complete?.(slug, points, quality);
-  } catch (error) {
-    failed(error);
-  }
+let completing = Promise.resolve();
+
+export function complete(slug, points, quality) {
+  completing = (async () => {
+    await queue;
+    try {
+      await host().complete?.(slug, points, quality);
+    } catch (error) {
+      failed(error);
+    }
+  })();
+  return completing;
+}
+
+// #106: resolves once every queued answer and the last "complete" call have been answered by the server.
+export function whenSaved() {
+  return Promise.all([queue, completing]).catch(() => {});
 }
 
 // The storage service's upload route for this file's type (#78): /api/v1/upload/image for images,

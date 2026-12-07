@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New website question</title>
+  </head>
+  <!-- Sent to the support team when a visitor asks a question in the website's Live help chat or Contact form (#100).
+       Data: enquiry { name, email, phone, country, topic, message, page, source, ticketNo, site } -->
+  <body style="margin:0;padding:0;background:#f4f7fb;font-family:Arial,Helvetica,sans-serif;">
+    <table width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="#f4f7fb" style="margin:0;padding:0;background:#f4f7fb;">
+      <tr>
+        <td align="center" style="padding:35px 15px;">
+          <table width="680" border="0" cellspacing="0" cellpadding="0" bgcolor="#ffffff" style="width:680px;max-width:680px;background:#ffffff;border-radius:14px;overflow:hidden;">
+            <tr><td height="8" bgcolor="#0D5CC7" style="background:#0D5CC7;"></td></tr>
+            <tr>
+              <td align="center" style="padding:30px 25px 25px;background:#ffffff;">
+                <img src="https://myhealthopinions.com/images/logo/My-Health-Opinions.png" alt="My Health Opinions" width="320" style="display:block;width:320px;max-width:90%;height:auto;border:0;" />
+              </td>
+            </tr>
+            <tr><td height="3" bgcolor="#FF7A00" style="background:#FF7A00;"></td></tr>
+            <tr>
+              <td align="center" style="padding:30px 40px 10px;">
+                <h1 style="margin:16px 0 10px;font-size:28px;line-height:36px;font-weight:700;color:#0D5CC7;">
+                  {% if enquiry.source == "live-chat" %}New Live help question{% else %}New website question{% endif %}
+                </h1>
+                <p style="margin:0;font-size:16px;line-height:26px;color:#5d6875;">
+                  A visitor asked a question on {{ enquiry.site }}. Please reply to them by email.{% if enquiry.ticketNo != blank %} It is saved as ticket <b>{{ enquiry.ticketNo }}</b>.{% endif %}
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:25px 55px;">
+                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border:1px solid #cfe0f5;border-radius:12px;background:#EAF3FF;">
+                  <tr><td style="padding:22px 28px 6px;font-size:14px;font-weight:bold;text-transform:uppercase;letter-spacing:1px;color:#0D5CC7;">Question</td></tr>
+                  <tr><td style="padding:0 28px 18px;font-size:16px;line-height:26px;color:#25313d;white-space:pre-line;">{{ enquiry.message | escape }}</td></tr>
+                  <tr><td style="padding:0 28px;"><div style="height:1px;background:#c9d9ed;"></div></td></tr>
+                  <tr>
+                    <td style="padding:12px 28px 22px;">
+                      <table width="100%" border="0" cellspacing="0" cellpadding="0" style="font-size:15px;line-height:24px;color:#25313d;">
+                        <tr><td width="120" style="padding:6px 0;color:#657383;">Name</td><td style="padding:6px 0;font-weight:600;">{{ enquiry.name | escape }}</td></tr>
+                        <tr><td style="padding:6px 0;color:#657383;">Email</td><td style="padding:6px 0;font-weight:600;"><a href="mailto:{{ enquiry.email }}" style="color:#0D5CC7;">{{ enquiry.email | escape }}</a></td></tr>
+                        {% if enquiry.phone != blank %}<tr><td style="padding:6px 0;color:#657383;">Phone</td><td style="padding:6px 0;font-weight:600;">{{ enquiry.phone | escape }}</td></tr>{% endif %}
+                        {% if enquiry.country != blank %}<tr><td style="padding:6px 0;color:#657383;">Country</td><td style="padding:6px 0;font-weight:600;">{{ enquiry.country | escape }}</td></tr>{% endif %}
+                        <tr><td style="padding:6px 0;color:#657383;">Topic</td><td style="padding:6px 0;font-weight:600;">{{ enquiry.topic | escape }}</td></tr>
+                        {% if enquiry.page != blank %}<tr><td style="padding:6px 0;color:#657383;">Page</td><td style="padding:6px 0;">{{ enquiry.page | escape }}</td></tr>{% endif %}
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:5px 55px 35px;">
+                <a href="mailto:{{ enquiry.email }}?subject=Re:%20{% if enquiry.ticketNo != blank %}{{ enquiry.ticketNo }}{% else %}Your%20question{% endif %}" style="display:inline-block;padding:14px 30px;background:#FF7A00;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none;border-radius:30px;">Reply to {{ enquiry.name | escape }}</a>
+              </td>
+            </tr>
+            {% include "mailer/footer.liquid" %}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

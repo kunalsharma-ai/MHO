@@ -1059,3 +1059,8 @@ textarea.input { resize: vertical; min-height: 120px; }
 
 /* scripts that join letters (Arabic) or stack marks (Devanagari) must never be letter-spaced */
 :root[lang='ar'] *, :root[lang='hi'] * { letter-spacing: 0 !important; }
+
+/* #106 saving state on the finish button */
+.btn-spin { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; vertical-align: -3px; animation: spin .8s linear infinite; }
+.btn--next.is-saving { cursor: progress; opacity: .9; }
+@media (prefers-reduced-motion: reduce) { .btn-spin { animation-duration: 2.4s; } }

@@ -18,6 +18,7 @@ import llmRouter from "./api/llm.js"
 import batchRouter from "./api/Batch.js"
 import rewardsRouter from "./api/Reward.js";
 import geoRouter from "./api/Geo.js";
+import enquiryRouter from "./api/Enquiry.js";
 import { socials as socialsRouter, follow as followRouter } from "./api/Socials.js";
 
 import { isAuthenticated } from "../../utils/index.js";
@@ -44,6 +45,8 @@ router
     // .use("/api/v1/llm", llmRouter)
     // the visitor's country for pre-filling forms when /api/v1/get-country (security service) is not reachable
     .use("/api/v1/geo", geoRouter)
+    // the website's Live help chat and Contact form: a ticket plus a mail to the support team (#100)
+    .use("/api/v1", enquiryRouter)
     // follow MHO on social media for bonus points: the pages, the member's requests and the admin's decision
     .use("/api/v1/socials", socialsRouter)
     .use("/api/v1/follow-social", followRouter)

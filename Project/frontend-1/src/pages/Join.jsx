@@ -390,7 +390,7 @@ export default function Join({ mode = 'signup' }) {
     setF((s) => ({
       ...s,
       firstName: s.firstName || parts[0] || '',
-      middleName: parts.length === 3 ? parts[1] : '', // web-1 keeps a 3-word name as first / middle / last (the middle name is sent, not shown)
+      middleName: parts.length === 3 ? parts[1] : '', // web-1 keeps a 3-word name as first / middle / last
       lastName: s.lastName || (parts.length > 1 ? parts[parts.length - 1] : ''),
       email: s.email || email.toLowerCase(),
     }));
@@ -522,6 +522,7 @@ export default function Join({ mode = 'signup' }) {
     if (id === 'about') {
       const a = validateName(f.firstName, 'first name'); if (a) e.firstName = a;
       const b = validateName(f.lastName, 'last name'); if (b) e.lastName = b;
+      if (f.middleName.trim()) { const m = validateName(f.middleName, 'middle name'); if (m) e.middleName = m; }
       const c = validateEmail(f.email); if (c) e.email = c;
       if (!f.country) e.country = 'Please choose your country of residence.';
       const d = validatePhone(f.phone, f.phoneCc); if (d) e.phone = d;
@@ -717,7 +718,7 @@ export default function Join({ mode = 'signup' }) {
     const ref = referralCode();
     const res = await apiRequest('PUT', API.register, {
       category: ROLE_CATEGORY[f.role],
-      name: { first: f.firstName.trim(), ...(f.middleName ? { middle: f.middleName.trim() } : {}), last: f.lastName.trim() },
+      name: { first: f.firstName.trim(), ...(f.middleName.trim() ? { middle: f.middleName.trim() } : {}), last: f.lastName.trim() },
       gender: backendGender(f.gender),
       dob: f.dob, // YYYY-MM-DD
       mail,
@@ -906,9 +907,12 @@ export default function Join({ mode = 'signup' }) {
                 {stepId === 'about' && (
                   <>
                     <h2>Tell us about you</h2>
-                    <div className="form-row">
+                    <div className="form-row three">
                       <Field label="First name" required htmlFor="j-fn" error={err.firstName} icon="user">
                         <input id="j-fn" value={f.firstName} onChange={set('firstName')} autoComplete="given-name" aria-invalid={!!err.firstName} />
+                      </Field>
+                      <Field label="Middle name" htmlFor="j-mn" error={err.middleName}>
+                        <input id="j-mn" value={f.middleName} onChange={set('middleName')} autoComplete="additional-name" aria-invalid={!!err.middleName} />
                       </Field>
                       <Field label="Last name" required htmlFor="j-ln" error={err.lastName}>
                         <input id="j-ln" value={f.lastName} onChange={set('lastName')} autoComplete="family-name" aria-invalid={!!err.lastName} />

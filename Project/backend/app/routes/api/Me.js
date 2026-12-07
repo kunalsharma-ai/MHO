@@ -512,7 +512,7 @@ router
 
 // The member changes their own name or mobile number on My Account. Each can be changed ONCE (Kunal, 2026-12-07);
 // after that the screen says so and a support ticket is the way. The sign-in email, date of birth and gender stay locked.
-//   PATCH /api/v1/me/details  { name: { first, last } }  or  { phone: "+91 98991 23321" }
+//   PATCH /api/v1/me/details  { name: { first, middle, last } }  or  { phone: "+91 98991 23321" }   (middle: #104)
 // Answers { status, message, data: [{ name, phone, selfEdits }] }.
 const NAME_PART = /^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,49}$/u;
 router.patch("/details", async (req, res) => {
@@ -529,10 +529,14 @@ router.patch("/details", async (req, res) => {
             if (edits.name) return fail(409, "You have already changed your name once. To change it again, please open a support ticket.");
             const first = String(b.name?.first ?? "").replace(/\s+/g, " ").trim();
             const last = String(b.name?.last ?? "").replace(/\s+/g, " ").trim();
+            // a request without a middle name keeps the one on the account
+            const middle = b.name?.middle === undefined ? me.name?.middle || "" : String(b.name.middle ?? "").replace(/\s+/g, " ").trim();
             if (!NAME_PART.test(first)) return fail(422, "Please enter your first name using letters only.");
+            if (middle && !NAME_PART.test(middle)) return fail(422, "Please enter your middle name using letters only.");
             if (last && !NAME_PART.test(last)) return fail(422, "Please enter your last name using letters only.");
-            if (first === (me.name?.first || "") && last === (me.name?.last || "")) return fail(422, "That is already your name.");
+            if (first === (me.name?.first || "") && middle === (me.name?.middle || "") && last === (me.name?.last || "")) return fail(422, "That is already your name.");
             set["name.first"] = first;
+            set["name.middle"] = middle;
             set["name.last"] = last;
             set["selfEdits.name"] = new Date();
         }

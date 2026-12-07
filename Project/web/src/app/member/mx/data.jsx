@@ -268,7 +268,7 @@ export const useMx = () => React.useContext(Ctx);
 /** Where a dashboard notification leads. */
 export const noteHref = (n) => n.link || (n.action === "surveys" ? "/member/surveys" : n.action === "profile" ? `/member/profiles${n.section ? `?open=${encodeURIComponent(n.section)}` : ""}` : n.action === "consent" ? "/member/myaccount?tab=privacy" : null);
 
-export const fullName = (m) => [m?.name?.first, m?.name?.last].filter(Boolean).join(" ") || m?.fullName || "";
+export const fullName = (m) => [m?.name?.first, m?.name?.middle, m?.name?.last].filter(Boolean).join(" ") || m?.fullName || "";
 export const firstName = (m, d) => m?.name?.first || d?.member?.firstName || m?.firstname || "";
 export const initials = (m) => `${m?.name?.first?.[0] || ""}${m?.name?.last?.[0] || ""}`.toUpperCase() || "M";
 export const memberId = (m, d) => d?.member?.memberId || m?.respondentID || String(m?._id || "").slice(-8).toUpperCase();

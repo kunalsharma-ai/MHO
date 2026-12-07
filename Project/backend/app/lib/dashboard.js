@@ -132,6 +132,7 @@ export async function dashboardFor(user) {
         segment: segment?.id || "",
         member: {
             firstName: user.name?.first || "",
+            middleName: user.name?.middle || "", // #103: wherever the first and last name are returned
             lastName: user.name?.last || "",
             memberId: user.respondentID || String(user._id).slice(-8).toUpperCase(),
             joinedAt: user.createdAt,

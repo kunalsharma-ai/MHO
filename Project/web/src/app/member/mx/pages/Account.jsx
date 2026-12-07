@@ -50,17 +50,19 @@ function OnceChange() {
   const { member } = useMx();
   const save = useSave();
   const [edit, setEdit] = React.useState(null); // "name" | "phone" | null
-  const [f, setF] = React.useState({ first: "", last: "", phone: "" });
+  const [f, setF] = React.useState({ first: "", middle: "", last: "", phone: "" });
   const edits = member?.selfEdits || {};
   const phone = member?.phone ? `+${String(member.phone).replace(/^\+/, "")}` : "";
-  const begin = (k) => { save.setErr(""); setF({ first: member?.name?.first || "", last: member?.name?.last || "", phone }); setEdit(k); };
-  const nameErr = edit === "name" && (!NAME_RE.test(f.first.trim()) ? "Please enter your first name using letters only." : f.last.trim() && !NAME_RE.test(f.last.trim()) ? "Please enter your last name using letters only." : "");
+  const begin = (k) => { save.setErr(""); setF({ first: member?.name?.first || "", middle: member?.name?.middle || "", last: member?.name?.last || "", phone }); setEdit(k); };
+  // which name field is wrong, if any (#104: first, middle and last name; middle and last are optional)
+  const badPart = edit !== "name" ? "" : !NAME_RE.test(f.first.trim()) ? "first" : f.middle.trim() && !NAME_RE.test(f.middle.trim()) ? "middle" : f.last.trim() && !NAME_RE.test(f.last.trim()) ? "last" : "";
+  const nameErr = badPart ? `Please enter your ${badPart} name using letters only.` : "";
   const digits = f.phone.replace(/[\s()-]/g, "");
   const phoneErr = edit === "phone" && !/^\+\d{7,15}$/.test(digits) ? "Enter the number with the country code, digits only, for example +91 98765 43210." : "";
   const submit = async (e) => {
     e.preventDefault();
     if ((edit === "name" && nameErr) || (edit === "phone" && phoneErr)) return;
-    const body = edit === "name" ? { name: { first: f.first.trim(), last: f.last.trim() } } : { phone: digits };
+    const body = edit === "name" ? { name: { first: f.first.trim(), middle: f.middle.trim(), last: f.last.trim() } } : { phone: digits };
     const ok = await save.run(() => api.patch("/api/v1/me/details", body));
     if (ok) { setEdit(null); await member?.Reload?.(); }
   };
@@ -69,7 +71,7 @@ function OnceChange() {
       <div><small>{label}</small><b>{value || "—"}</b></div>
       {edits[k] ? (
         <span className="mx-muted" style={{ fontSize: 13 }}>Changed on {fmtDate(edits[k])}. It can be changed only once; to change it again, please <Link href={`/member/support?tab=new&subject=${encodeURIComponent(`Change my ${k === "name" ? "name" : "mobile number"}`)}`} style={{ fontWeight: 700 }}>open a support ticket</Link>.</span>
-      ) : edit !== k && <button type="button" className="mx-btn sm ghost" onClick={() => begin(k)}>Change</button>}
+      ) : edit !== k && <button type="button" className="mx-btn sm ghost" onClick={() => begin(k)} aria-label={`Edit ${label.toLowerCase()}`}><Icon name="edit" size={15} />Edit</button>}
     </div>
   );
   return (
@@ -80,18 +82,22 @@ function OnceChange() {
       </div>
       {edit && (
         <form className="mx-card" onSubmit={submit} noValidate style={{ padding: 18, display: "grid", gap: 12 }}>
-          <div className="mx-alert" role="note"><Icon name="alert" size={18} />{edit === "name" ? "You can change your name only once." : "You can change your mobile number only once."} Please check it carefully before you save.</div>
           {edit === "name" ? (
-            <div className="mx-fields">
-              <Field label="First name" id="mx-nm-first" error={nameErr && !NAME_RE.test(f.first.trim()) ? nameErr : ""}><input id="mx-nm-first" className="mx-input" autoComplete="given-name" maxLength={50} value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} /></Field>
-              <Field label="Last name" id="mx-nm-last" error={nameErr && NAME_RE.test(f.first.trim()) ? nameErr : ""}><input id="mx-nm-last" className="mx-input" autoComplete="family-name" maxLength={50} value={f.last} onChange={(e) => setF({ ...f, last: e.target.value })} /></Field>
-            </div>
+            <>
+              <div className="mx-fields three">
+                <Field label="First name" id="mx-nm-first" error={badPart === "first" ? nameErr : ""}><input id="mx-nm-first" className="mx-input" autoComplete="given-name" maxLength={50} value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} aria-invalid={badPart === "first" || undefined} /></Field>
+                <Field label="Middle name (optional)" id="mx-nm-middle" error={badPart === "middle" ? nameErr : ""}><input id="mx-nm-middle" className="mx-input" autoComplete="additional-name" maxLength={50} value={f.middle} onChange={(e) => setF({ ...f, middle: e.target.value })} aria-invalid={badPart === "middle" || undefined} /></Field>
+                <Field label="Last name" id="mx-nm-last" error={badPart === "last" ? nameErr : ""}><input id="mx-nm-last" className="mx-input" autoComplete="family-name" maxLength={50} value={f.last} onChange={(e) => setF({ ...f, last: e.target.value })} aria-invalid={badPart === "last" || undefined} /></Field>
+              </div>
+              <div className="mx-alert warn" role="note"><Icon name="alert" size={18} /><span><b>Name can be changed only once.</b> Please check it carefully before you save.</span></div>
+            </>
           ) : (
             <Field label="Mobile number" id="mx-ph-new" hint="With the country code, for example +91 98765 43210." error={f.phone && phoneErr ? phoneErr : ""}>
               <input id="mx-ph-new" className="mx-input" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={f.phone}
                 onChange={(e) => { const v = e.target.value.replace(/[^\d+\s()-]/g, ""); setF({ ...f, phone: v.startsWith("+") || !v ? v : `+${v}` }); }} />
             </Field>
           )}
+          {edit === "phone" && <div className="mx-alert warn" role="note"><Icon name="alert" size={18} /><span><b>Mobile number can be changed only once.</b> Please check it carefully before you save.</span></div>}
           <Err text={save.err} />
           <div className="mx-row">
             <button type="submit" className="mx-btn sm" disabled={save.busy || Boolean(edit === "name" ? nameErr : phoneErr)}>{save.busy ? "Saving…" : "Save change"}</button>
@@ -342,10 +348,13 @@ const SOCIAL = [["whatsapp", "WhatsApp"], ["instagram", "Instagram"], ["facebook
 const SOCIAL_HOSTS = { instagram: ["instagram.com", "instagr.am"], facebook: ["facebook.com", "fb.com", "fb.me"], linkedin: ["linkedin.com", "lnkd.in"], youtube: ["youtube.com", "youtu.be"], x: ["x.com", "twitter.com"] };
 const SOCIAL_EXAMPLE = { instagram: "https://www.instagram.com/yourname", facebook: "https://www.facebook.com/yourname", linkedin: "https://www.linkedin.com/in/yourname", youtube: "https://www.youtube.com/@yourname", x: "https://x.com/yourname" };
 const SOCIAL_LABEL = Object.fromEntries(SOCIAL);
+// WhatsApp (#105): a phone number with the country code, or a WhatsApp username (same rule as backend lib/socialLinks.js)
+const WA_PHONE = /^\+?\d{6,15}$/;
+const WA_USER = /^@?(?=[A-Za-z0-9._]*[A-Za-z])[A-Za-z0-9._]{3,35}$/;
 function socialError(k, value) {
   const v = String(value || "").trim();
   if (!v) return null;
-  if (k === "whatsapp") return /^\+?\d{6,15}$/.test(v) ? null : "Digits only, with the country code (6 to 15 digits).";
+  if (k === "whatsapp") return WA_PHONE.test(v.replace(/[\s-]/g, "")) || WA_USER.test(v) ? null : "Enter your phone number with the country code (digits only) or your WhatsApp username.";
   let u;
   try { u = new URL(v); } catch (e) { return `Paste the full link to your ${SOCIAL_LABEL[k]} profile, starting with https://`; }
   const host = u.hostname.toLowerCase().replace(/^www\./, "");
@@ -373,10 +382,10 @@ function SocialTab() {
       <p className="mx-muted">Optional. These help us reach you and verify social follow rewards.</p>
       <div className="mx-fields">
         {SOCIAL.map(([k, l]) => (
-          <Field key={k} label={l} id={`mx-so-${k}`} error={(v[k] || "").trim() ? errs[k] || "" : ""} hint={k === "whatsapp" ? "Digits only, with the country code." : "A link to your profile."}>
+          <Field key={k} label={l} id={`mx-so-${k}`} error={(v[k] || "").trim() ? errs[k] || "" : ""} hint={k === "whatsapp" ? "Your phone number with the country code, or your WhatsApp username." : "A link to your profile."}>
             {k === "whatsapp"
-              ? <input id={`mx-so-${k}`} className="mx-input" type="tel" inputMode="tel" maxLength={16} value={v[k] || ""} placeholder="+919876543210"
-                  onChange={(e) => { const d = e.target.value.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, ""); setV({ ...v, [k]: d }); }} />
+              ? <input id={`mx-so-${k}`} className="mx-input" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={36} value={v[k] || ""} placeholder="Phone Number or Username"
+                  onChange={(e) => setV({ ...v, [k]: e.target.value.replace(/\s+/g, "") })} />
               : <input id={`mx-so-${k}`} className="mx-input" type="url" inputMode="url" value={v[k] || ""} placeholder={SOCIAL_EXAMPLE[k]} onChange={(e) => setV({ ...v, [k]: e.target.value.trim() })} />}
           </Field>
         ))}

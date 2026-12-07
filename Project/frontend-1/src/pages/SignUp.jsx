@@ -34,7 +34,7 @@ export default function SignUp() {
   const [step, setStep] = useState(1);
   const [dir, setDir] = useState(1);
   const [v, setV] = useState({
-    memberType: 'consumer', firstName: '', lastName: '', gender: '', dob: '', country: '',
+    memberType: 'consumer', firstName: '', middleName: '', lastName: '', gender: '', dob: '', country: '',
     email: '', phoneIso: '', phone: '',
     notify: { dashboard: true, sms: true, whatsapp: true, email: true },
     captchaOk: false, agreeTerms: false, marketing: false, website: '',
@@ -67,6 +67,7 @@ const errors = useMemo(() => {
     setV((s) => ({
       ...s,
       firstName: s.firstName || words[0] || '',
+      middleName: s.middleName || (words.length === 3 ? words[1] : ''),
       lastName: s.lastName || (words.length > 1 ? words[words.length - 1] : ''),
       email: s.email || email,
     }));
@@ -257,6 +258,9 @@ rememberSignup(res.data?.user, { memberType: v.memberType, firstName: v.firstNam
                         <Field id="firstName" label="First name" error={err('firstName')} ok={ok('firstName')} half icon="user">
                           <input id="firstName" placeholder=" " autoComplete="given-name" maxLength={40} value={v.firstName} onChange={(e) => set('firstName', e.target.value)} {...aria('firstName')} />
                         </Field>
+                        <Field id="middleName" label="Middle name (optional)" error={err('middleName')} ok={ok('middleName') && Boolean(v.middleName.trim())} half icon="user">
+                          <input id="middleName" placeholder=" " autoComplete="additional-name" maxLength={40} value={v.middleName} onChange={(e) => set('middleName', e.target.value)} {...aria('middleName')} />
+                        </Field>
                         <Field id="lastName" label="Last name" error={err('lastName')} ok={ok('lastName')} half icon="user">
                           <input id="lastName" placeholder=" " autoComplete="family-name" maxLength={40} value={v.lastName} onChange={(e) => set('lastName', e.target.value)} {...aria('lastName')} />
                         </Field>
@@ -279,7 +283,7 @@ rememberSignup(res.data?.user, { memberType: v.memberType, firstName: v.firstNam
                             {GENDERS.map((g) => <option key={g} value={g}>{g}</option>)}
                           </select>
                         </Field>
-                        <div className={`sx-field ${err('country') ? 'bad' : ''} ${ok('country') ? 'good' : ''}`}>
+                        <div className={`sx-field half ${err('country') ? 'bad' : ''} ${ok('country') ? 'good' : ''}`}>
                           <span className="sx-static-label" id="country-lbl">Country of residence</span>
                           <CountryPicker
                             id="country"

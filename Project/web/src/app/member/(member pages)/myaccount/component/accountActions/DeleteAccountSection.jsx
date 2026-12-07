@@ -20,19 +20,27 @@ export default function DeleteAccountSection() {
     else close();
   }, [close]);
 
+  // #102: the button looked dead because nothing showed until the points balance came back (GET /api/v1/me/points
+  // also syncs the ledger, which can take many seconds on the live site). Now the Account Care screen opens at once
+  // with "Loading…", and the balance is waited for at most 2.5 seconds; without it the page simply shows no balance.
+  const opening = React.useRef(false);
   const open = async () => {
+    if (opening.current) return;
+    opening.current = true;
+    setLoaded(false);
+    setSrc("about:blank");
     let points = 0;
     let usd = "";
     try {
-      const balance = (await fetchRewardBalance(member))?.data;
+      const balance = (await Promise.race([fetchRewardBalance(member), new Promise((r) => setTimeout(() => r(null), 2500))]))?.data;
       points = Number(balance?.totalPoints) || 0;
-      usd = `$${(points * (Number(balance?.conversionRate) || 0.001)).toFixed(2)}`;
+      if (balance) usd = `$${(points * (Number(balance?.conversionRate) || 0.001)).toFixed(2)}`;
     } catch (e) {
       console.log(e);
     }
     const query = new URLSearchParams({ id: member?._id || "", theme: "light", points: String(points), usd });
-    setLoaded(false);
-    setSrc(`${PAGE}?${query}`);
+    opening.current = false;
+    setSrc((cur) => (cur ? `${PAGE}?${query}` : cur)); // closed with Escape meanwhile: stay closed
   };
 
   React.useEffect(() => {
@@ -86,16 +94,19 @@ export default function DeleteAccountSection() {
             style={{ position: "fixed", inset: 0, zIndex: 1500, background: "#FFFFFF" }}
           >
             {!loaded && (
-              <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 14 }}>
-                Loading…
+              <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 14, fontSize: 15, color: "#334155" }}>
+                <span className="mho-care-spin" aria-hidden="true" style={{ width: 34, height: 34, borderRadius: "50%", border: "3px solid #E2E8F0", borderTopColor: "#E8553E", animation: "mhoCareSpin .8s linear infinite" }} />
+                Opening Account Care…
+                <button type="button" onClick={close} style={{ marginTop: 4, padding: "8px 18px", borderRadius: 999, border: "1px solid #CBD5E1", background: "#fff", cursor: "pointer", fontSize: 14 }}>Cancel</button>
+                <style>{"@keyframes mhoCareSpin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.mho-care-spin{animation:none!important}}"}</style>
               </div>
             )}
-            <iframe
+            {src !== "about:blank" && <iframe
               title="Account Care"
               src={src}
               onLoad={() => setLoaded(true)}
               style={{ display: "block", width: "100%", height: "100%", border: 0, background: "transparent" }}
-            />
+            />}
           </div>,
           document.body,
         )}

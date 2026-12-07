@@ -14,6 +14,11 @@ import { gate } from '../lib/gating.js';
 const loadCelebration = () => import('./Celebration.jsx');
 const Celebration = lazy(loadCelebration);
 
+// #106: the server can take a while to save the last answer of a profile, so the finish click shows a saving state
+// until it answers (at most 20 seconds; a slow or failed save is still retried by the answer queue).
+const SAVE_WAIT = 20000;
+const settle = (p) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, SAVE_WAIT))]);
+
 export default function Runner({ survey, profileId, mode, startAt, answers, meta, name, onClose, onOpen }) {
   const { t, tc, lang } = useI18n();
   const profile = survey.profiles.find((p) => p.id === profileId);
@@ -75,15 +80,17 @@ export default function Runner({ survey, profileId, mode, startAt, answers, meta
       if (first && !before.profilesComplete && after.profilesComplete) setUnlock({ kind: 'surveys', id: after.current });
       else if (first && before.profilesComplete && after.current && after.current !== before.current) setUnlock({ kind: 'survey', id: after.current });
       else setUnlock(null);
-      submitProfile({
+      setView('saving');
+      settle(submitProfile({
         profile: profile.id,
         respondentId: store.get().rid,
         language: lang,
         completedAt: new Date().toISOString(),
         answers: exportAnswers(c, s),
+      })).then(() => {
+        sound.celebrateSeed(survey.profiles.indexOf(profile));
+        setView('celebrate');
       });
-      sound.celebrateSeed(survey.profiles.indexOf(profile));
-      setView('celebrate');
     },
     [profile, lang, survey]
   );
@@ -214,6 +221,13 @@ export default function Runner({ survey, profileId, mode, startAt, answers, meta
             isLast={!edit && idx === nav.length - 1}
             step={t('run.count', { i: idx + 1, n: shownTotal })}
           />
+        )}
+
+        {view === 'saving' && (
+          <div className="q-card center run-saving" role="status" aria-live="polite">
+            <span className="run-saving-spin" aria-hidden="true" />
+            <h3 className="q-label">{t('run.saving')}</h3>
+          </div>
         )}
 
         {view === 'empty' && (
