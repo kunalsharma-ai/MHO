@@ -228,6 +228,12 @@ export default mongooseModel(
       type: String,
       default: null,
     },
+    // when the member changed their own name or mobile number on My Account (each may be changed once; after that
+    // through a support ticket). Set by PATCH /api/v1/me/details.
+    selfEdits: {
+      name: { type: Date, default: null },
+      phone: { type: Date, default: null },
+    },
     notification: [
       {
         channel: { type: String, required: true },
@@ -422,6 +428,10 @@ export default mongooseModel(
         if (!(await bcrypt.compare(currentPassword, user.password)))
           throw new Error(
             "Current password invalid. Check your password and try again.",
+          );
+        if (await bcrypt.compare(String(newPassword ?? ""), user.password))
+          throw new Error(
+            "Your new password must be different from your current password.",
           );
         this.isVerified.email = "verified";
         this.password = await bcrypt.hash(newPassword, 10);

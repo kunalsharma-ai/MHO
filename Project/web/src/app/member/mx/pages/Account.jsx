@@ -44,6 +44,65 @@ function useSave() {
 }
 const Err = ({ text }) => (text ? <div className="mx-alert bad" role="alert"><Icon name="alert" size={18} />{text}</div> : null);
 
+// ---- name and mobile: each can be changed once (PATCH /api/v1/me/details) --------------------------------------------
+const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,49}$/u;
+function OnceChange() {
+  const { member } = useMx();
+  const save = useSave();
+  const [edit, setEdit] = React.useState(null); // "name" | "phone" | null
+  const [f, setF] = React.useState({ first: "", last: "", phone: "" });
+  const edits = member?.selfEdits || {};
+  const phone = member?.phone ? `+${String(member.phone).replace(/^\+/, "")}` : "";
+  const begin = (k) => { save.setErr(""); setF({ first: member?.name?.first || "", last: member?.name?.last || "", phone }); setEdit(k); };
+  const nameErr = edit === "name" && (!NAME_RE.test(f.first.trim()) ? "Please enter your first name using letters only." : f.last.trim() && !NAME_RE.test(f.last.trim()) ? "Please enter your last name using letters only." : "");
+  const digits = f.phone.replace(/[\s()-]/g, "");
+  const phoneErr = edit === "phone" && !/^\+\d{7,15}$/.test(digits) ? "Enter the number with the country code, digits only, for example +91 98765 43210." : "";
+  const submit = async (e) => {
+    e.preventDefault();
+    if ((edit === "name" && nameErr) || (edit === "phone" && phoneErr)) return;
+    const body = edit === "name" ? { name: { first: f.first.trim(), last: f.last.trim() } } : { phone: digits };
+    const ok = await save.run(() => api.patch("/api/v1/me/details", body));
+    if (ok) { setEdit(null); await member?.Reload?.(); }
+  };
+  const row = (k, label, value) => (
+    <div className="mx-once" key={k}>
+      <div><small>{label}</small><b>{value || "—"}</b></div>
+      {edits[k] ? (
+        <span className="mx-muted" style={{ fontSize: 13 }}>Changed on {fmtDate(edits[k])}. It can be changed only once; to change it again, please <Link href={`/member/support?tab=new&subject=${encodeURIComponent(`Change my ${k === "name" ? "name" : "mobile number"}`)}`} style={{ fontWeight: 700 }}>open a support ticket</Link>.</span>
+      ) : edit !== k && <button type="button" className="mx-btn sm ghost" onClick={() => begin(k)}>Change</button>}
+    </div>
+  );
+  return (
+    <div className="mx-form" style={{ gap: 10 }}>
+      <div className="mx-kv">
+        {row("name", "Name", fullName(member))}
+        {row("phone", "Mobile", phone)}
+      </div>
+      {edit && (
+        <form className="mx-card" onSubmit={submit} noValidate style={{ padding: 18, display: "grid", gap: 12 }}>
+          <div className="mx-alert" role="note"><Icon name="alert" size={18} />{edit === "name" ? "You can change your name only once." : "You can change your mobile number only once."} Please check it carefully before you save.</div>
+          {edit === "name" ? (
+            <div className="mx-fields">
+              <Field label="First name" id="mx-nm-first" error={nameErr && !NAME_RE.test(f.first.trim()) ? nameErr : ""}><input id="mx-nm-first" className="mx-input" autoComplete="given-name" maxLength={50} value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} /></Field>
+              <Field label="Last name" id="mx-nm-last" error={nameErr && NAME_RE.test(f.first.trim()) ? nameErr : ""}><input id="mx-nm-last" className="mx-input" autoComplete="family-name" maxLength={50} value={f.last} onChange={(e) => setF({ ...f, last: e.target.value })} /></Field>
+            </div>
+          ) : (
+            <Field label="Mobile number" id="mx-ph-new" hint="With the country code, for example +91 98765 43210." error={f.phone && phoneErr ? phoneErr : ""}>
+              <input id="mx-ph-new" className="mx-input" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={f.phone}
+                onChange={(e) => { const v = e.target.value.replace(/[^\d+\s()-]/g, ""); setF({ ...f, phone: v.startsWith("+") || !v ? v : `+${v}` }); }} />
+            </Field>
+          )}
+          <Err text={save.err} />
+          <div className="mx-row">
+            <button type="submit" className="mx-btn sm" disabled={save.busy || Boolean(edit === "name" ? nameErr : phoneErr)}>{save.busy ? "Saving…" : "Save change"}</button>
+            <button type="button" className="mx-btn sm ghost" onClick={() => { setEdit(null); save.setErr(""); }}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 // ---- personal -------------------------------------------------------------------------------------------------------
 function Personal() {
   const { member, d, panel, t } = useMx();
@@ -93,15 +152,15 @@ function Personal() {
           </label>
         </div>
       </div>
+      <OnceChange />
       <div className="mx-kv">
         <div><small>Email (sign-in)</small><b>{member?.mail || "—"}</b></div>
-        <div><small>Mobile</small><b>{member?.phone ? `+${String(member.phone).replace(/^\+/, "")}` : "—"}</b></div>
         <div><small>Date of birth</small><b>{member?.dob ? `${fmtDate(member.dob)}${age ? ` (${age})` : ""}` : "—"}</b></div>
         <div><small>Location</small><b>{loc || "—"}</b></div>
         <div><small>Member since</small><b>{fmtDate(member?.createdAt || d?.member?.joinedAt)}</b></div>
         <div><small>Panel</small><b>{t(panel)}</b></div>
       </div>
-      <p className="mx-muted" style={{ fontSize: 13.5 }}>Your sign-in email, date of birth and gender cannot be changed here for security reasons. To change your sign-in email, please <Link href="/member/support?tab=new&subject=Change%20my%20sign-in%20email" style={{ fontWeight: 700 }}>open a support ticket</Link>. Other details live in <Link href="/member/profiles" style={{ fontWeight: 700 }}>My Profile</Link>.</p>
+      <p className="mx-muted" style={{ fontSize: 13.5 }}>Your name and mobile number can each be changed once. Your sign-in email, date of birth and gender cannot be changed here for security reasons. To change your sign-in email, please <Link href="/member/support?tab=new&subject=Change%20my%20sign-in%20email" style={{ fontWeight: 700 }}>open a support ticket</Link>. Other details live in <Link href="/member/profiles" style={{ fontWeight: 700 }}>My Profile</Link>.</p>
       <h3 style={{ fontSize: 17, marginTop: 6 }}>Alternate contact</h3>
       <div className="mx-fields">
         {[["email", "Alternate email", "email"], ["phone", "Alternate phone", "tel"]].map(([k, l, type]) => (
@@ -143,16 +202,18 @@ function PasswordTab() {
   const [touched, setTouched] = React.useState(false);
   const weak = f.next && (f.next.length < 8 || !/[a-z]/.test(f.next) || !/[A-Z]/.test(f.next) || !/\d/.test(f.next));
   const mismatch = f.again && f.next !== f.again;
+  // the server refuses it too (model/User.js changePassword)
+  const same = f.next && f.old && f.next === f.old;
   const submit = async (e) => {
     e.preventDefault(); setTouched(true);
-    if (!f.old || !f.next || weak || f.next !== f.again) return;
+    if (!f.old || !f.next || weak || same || f.next !== f.again) return;
     const ok = await save.run(() => api.patch("/api/v1/me", { oldPassword: f.old, newPassword: f.next, cnfPassword: f.again }), "Your password was changed.");
     if (ok) { setF({ old: "", next: "", again: "" }); setTouched(false); }
   };
   return (
     <form className="mx-form" onSubmit={submit} noValidate data-tour="settings-password" style={{ maxWidth: 560 }}>
       <Field label="Current password" id="mx-pw-old" error={touched && !f.old ? "Please enter your current password." : ""}><Password id="mx-pw-old" value={f.old} onChange={(e) => setF({ ...f, old: e.target.value })} invalid={touched && !f.old} /></Field>
-      <Field label="New password" id="mx-pw-new" hint="At least 8 characters with upper and lower case letters and a number." error={(touched || f.next) && weak ? "Use at least 8 characters with upper and lower case letters and a number." : ""}><Password id="mx-pw-new" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} invalid={Boolean(weak)} /></Field>
+      <Field label="New password" id="mx-pw-new" hint="At least 8 characters with upper and lower case letters and a number." error={(touched || f.next) && weak ? "Use at least 8 characters with upper and lower case letters and a number." : same ? "Your new password must be different from your current password." : ""}><Password id="mx-pw-new" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} invalid={Boolean(weak || same)} /></Field>
       <Field label="Confirm new password" id="mx-pw-again" error={mismatch ? "The passwords do not match." : touched && !f.again ? "Please type the new password again." : ""}><Password id="mx-pw-again" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} invalid={Boolean(mismatch)} /></Field>
       <Err text={save.err} />
       <div><button type="submit" className="mx-btn" disabled={save.busy}><Icon name="lock" size={18} />{save.busy ? "Saving…" : "Change password"}</button></div>
@@ -276,6 +337,22 @@ function PaymentTab() {
 
 // ---- social ---------------------------------------------------------------------------------------------------------
 const SOCIAL = [["whatsapp", "WhatsApp"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["youtube", "YouTube"], ["x", "X (Twitter)"]];
+// WhatsApp: a phone number only (digits, country code). The others: a link to the member's own profile on that site only.
+// The server checks the same (backend lib/socialLinks.js).
+const SOCIAL_HOSTS = { instagram: ["instagram.com", "instagr.am"], facebook: ["facebook.com", "fb.com", "fb.me"], linkedin: ["linkedin.com", "lnkd.in"], youtube: ["youtube.com", "youtu.be"], x: ["x.com", "twitter.com"] };
+const SOCIAL_EXAMPLE = { instagram: "https://www.instagram.com/yourname", facebook: "https://www.facebook.com/yourname", linkedin: "https://www.linkedin.com/in/yourname", youtube: "https://www.youtube.com/@yourname", x: "https://x.com/yourname" };
+const SOCIAL_LABEL = Object.fromEntries(SOCIAL);
+function socialError(k, value) {
+  const v = String(value || "").trim();
+  if (!v) return null;
+  if (k === "whatsapp") return /^\+?\d{6,15}$/.test(v) ? null : "Digits only, with the country code (6 to 15 digits).";
+  let u;
+  try { u = new URL(v); } catch (e) { return `Paste the full link to your ${SOCIAL_LABEL[k]} profile, starting with https://`; }
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (!/^https?:$/.test(u.protocol) || !SOCIAL_HOSTS[k].some((h) => host === h || host.endsWith(`.${h}`))) return `This is not a ${SOCIAL_LABEL[k]} link. Paste the link to your profile on ${SOCIAL_HOSTS[k][0]}.`;
+  if (u.pathname.replace(/\/+$/, "") === "") return `Paste the link to your own ${SOCIAL_LABEL[k]} profile, not the home page.`;
+  return null;
+}
 function SocialTab() {
   const save = useSave();
   const [member, refresh] = useAnswers(SOCIAL.map(([k]) => `social-media-${k}`));
@@ -283,8 +360,11 @@ function SocialTab() {
   const [v, setV] = React.useState(initial);
   React.useEffect(() => setV(initial), [initial]);
   const changed = SOCIAL.some(([k]) => (v[k] || "").trim() !== (initial[k] || "").trim());
+  const errs = Object.fromEntries(SOCIAL.map(([k]) => [k, socialError(k, v[k])]));
+  const bad = SOCIAL.some(([k]) => errs[k]);
   const submit = async (e) => {
     e.preventDefault();
+    if (bad) return;
     const ok = await save.run(() => api.patch("/api/v1/me/answer", Object.fromEntries(SOCIAL.map(([k]) => [`social-media-${k}`, (v[k] || "").trim()]))), "Social accounts saved.");
     if (ok) await refresh();
   };
@@ -292,10 +372,17 @@ function SocialTab() {
     <form className="mx-form" onSubmit={submit}>
       <p className="mx-muted">Optional. These help us reach you and verify social follow rewards.</p>
       <div className="mx-fields">
-        {SOCIAL.map(([k, l]) => <Field key={k} label={l} id={`mx-so-${k}`}><input id={`mx-so-${k}`} className="mx-input" value={v[k] || ""} onChange={(e) => setV({ ...v, [k]: e.target.value })} placeholder={k === "whatsapp" ? "Phone number" : "Username or profile link"} /></Field>)}
+        {SOCIAL.map(([k, l]) => (
+          <Field key={k} label={l} id={`mx-so-${k}`} error={(v[k] || "").trim() ? errs[k] || "" : ""} hint={k === "whatsapp" ? "Digits only, with the country code." : "A link to your profile."}>
+            {k === "whatsapp"
+              ? <input id={`mx-so-${k}`} className="mx-input" type="tel" inputMode="tel" maxLength={16} value={v[k] || ""} placeholder="+919876543210"
+                  onChange={(e) => { const d = e.target.value.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, ""); setV({ ...v, [k]: d }); }} />
+              : <input id={`mx-so-${k}`} className="mx-input" type="url" inputMode="url" value={v[k] || ""} placeholder={SOCIAL_EXAMPLE[k]} onChange={(e) => setV({ ...v, [k]: e.target.value.trim() })} />}
+          </Field>
+        ))}
       </div>
       <Err text={save.err} />
-      <div><button type="submit" className="mx-btn" disabled={!changed || save.busy}>{save.busy ? "Saving…" : "Save social accounts"}</button></div>
+      <div><button type="submit" className="mx-btn" disabled={!changed || bad || save.busy}>{save.busy ? "Saving…" : "Save social accounts"}</button></div>
     </form>
   );
 }
@@ -332,7 +419,8 @@ function PrivacyTab() {
       </ul>
       <p className="mx-muted" style={{ fontSize: 13.5 }}>Every signature is kept as a separate record. To change an optional permission, review and sign the consent form again; the new choices replace the old ones from that moment.</p>
       <div className="mx-row">
-        {page && <a className="mx-btn" href={page}><Icon name="shield" size={18} />Review and re-sign consent</a>}
+        {/* review=1: the consent page opens even when the current terms are already signed, and comes back here */}
+        {page && <a className="mx-btn" href={`${page}${page.includes("?") ? "&" : "?"}review=1`}><Icon name="shield" size={18} />Review and re-sign consent</a>}
         <a className="mx-btn ghost" href="/terms" target="_blank" rel="noopener noreferrer"><Icon name="external" size={16} />Terms and conditions</a>
         <a className="mx-btn ghost" href="/privacy" target="_blank" rel="noopener noreferrer"><Icon name="external" size={16} />Privacy policy</a>
       </div>

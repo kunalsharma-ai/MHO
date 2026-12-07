@@ -120,6 +120,7 @@ export function MxProvider({ children }) {
   const [sound, setSound] = React.useState(true);
   const [txStatus, setTxStatus] = React.useState({ waiting: 0, pending: 0, hasProvider: false, needsClick: false });
   const [n, setN] = React.useState(0);
+  const [pointsTick, setPointsTick] = React.useState(0);
 
   React.useEffect(() => { const m = read("mho.member.mode", "light"); setModeState(m === "dark" ? "dark" : "light"); }, []);
   const setMode = React.useCallback((m) => { setModeState(m); write("mho.member.mode", m); }, []);
@@ -165,15 +166,17 @@ export function MxProvider({ children }) {
         if (!live) return;
         const x = r?.data;
         if (!x) { setBalance((b) => ({ ...b, ready: true, failed: true, history: b.history || [] })); return; }
-        setBalance({
+        const next = {
           points: Number(x.totalPoints) || 0, pending: Number(x.pendingPoints) || 0, approved: Number(x.approvedPoints) || 0,
           redeemed: Number(x.redeemPoints) || 0, bySource: x.bySource || {}, history: Array.isArray(x.history) ? x.history : [],
           threshold: Number(x.threshold) || 0, rate: Number(x.conversionRate) || 0, ready: true, failed: false,
-        });
+        };
+        // the same answer as before (the regular re-read): keep the old object, so nothing below reloads or redraws
+        setBalance((b) => (b.ready && !b.failed && JSON.stringify(b) === JSON.stringify(next) ? b : next));
       })
       .catch(() => live && setBalance((b) => ({ ...b, ready: true, failed: true, history: b.history || [] })));
     return () => { live = false; };
-  }, [member?._id, tick, n]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [member?._id, tick, n, pointsTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => {
     if (!member?._id) return undefined;
@@ -216,6 +219,32 @@ export function MxProvider({ children }) {
   }, [member?._id, n]);
 
   const reload = React.useCallback(() => setN((x) => x + 1), []);
+
+  // Points in the header follow the ledger without a reload: read again when the member comes back to the tab, every
+  // minute while it is open (an admin approves a survey, a friend verifies). A finished profile already refreshes
+  // through host.complete. Only the balance is read here (GET /api/v1/me/points), not the whole dashboard.
+  React.useEffect(() => {
+    if (!member?._id || typeof window === "undefined") return undefined;
+    let last = Date.now();
+    const again = () => { last = Date.now(); setPointsTick((x) => x + 1); };
+    const onVisible = () => { if (document.visibilityState === "visible" && Date.now() - last > 15000) again(); };
+    const timer = setInterval(() => { if (document.visibilityState === "visible") again(); }, 60000);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [member?._id]);
+
+  // My Profile opens faster: the panel's questionnaire script is fetched while the browser is idle on any member page
+  React.useEffect(() => {
+    if (!member?.category || typeof window === "undefined") return undefined;
+    const go = () => import("../components/ProfileSection").then((m) => m.prefetchSection?.(member.category)).catch(() => {});
+    const id = "requestIdleCallback" in window ? window.requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 2500);
+    return () => ("cancelIdleCallback" in window ? window.cancelIdleCallback(id) : clearTimeout(id));
+  }, [member?.category]);
   const value = React.useMemo(() => {
     const d = dash.data;
     const notes = [

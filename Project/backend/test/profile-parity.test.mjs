@@ -79,7 +79,7 @@ function rng(seed) {
 }
 
 /** One member who answers every question the questionnaire shows (skipping some optional ones), as the engine decides. */
-function member({ data, engine, geo }, seed) {
+function member({ data, engine, geo }, seed, { lowerCountry = false } = {}) {
     const rand = rng(seed);
     const pick = (l) => l[Math.floor(rand() * l.length)];
     const A = {};
@@ -99,6 +99,8 @@ function member({ data, engine, geo }, seed) {
                     if (!list.length) continue;
                     const o = pick(list);
                     A[n] = { v: q.multi ? [o.v] : o.v, ...(o.other ? { o: "Something else" } : {}) };
+                    // sign-up saves the country code in small letters ("in"), the bank lists options for "IN"
+                    if (lowerCountry && n === "country" && typeof A[n].v === "string") A[n].v = A[n].v.toLowerCase();
                 } else {
                     A[n] = { v: q.type === "date" || /dob|date/i.test(n) ? "1990-05-17" : q.type === "number" ? "5" : "Answer text" };
                 }
@@ -156,6 +158,22 @@ test("healthcare professional: Additional Details is counted, like the questionn
     assert.equal(add.points, 70);
     assert.equal(add.status, "not-started");
 });
+
+// 2026-12-07: a patient's Professional profile showed 100% in the questionnaire, but the header kept it incomplete and
+// paid no points. The country was saved as "in" (sign-up), the revenue bands are listed for "IN": the questionnaire hid
+// the revenue question, the server (which ignores case) still waited for it. Both now ignore case.
+for (const [dir, category, main] of PANELS) {
+    test(`${category}: a country saved in small letters asks the same questions as the server counts`, async () => {
+        const P = await panel(dir, category, main);
+        const failures = [];
+        for (let i = 1; i <= 60 && failures.length < 5; i++) {
+            const { A } = member(P, i * 6151, { lowerCountry: true });
+            const s = await backendFor(category, A, `lc-${i}`);
+            for (const sec of s.sections) if (sec.status !== "complete") failures.push(`seed ${i * 6151}: ${sec.name} ${sec.answered}/${sec.total}, missing ${sec.missing.join(" | ")}`);
+        }
+        assert.deepEqual(failures, []);
+    });
+}
 
 // #94: a member finished every profile and the header said so, but a card said "89% done" and sat under Incomplete.
 // Optional questions the member skipped are saved empty, so after a reload the questionnaire saw them as unanswered

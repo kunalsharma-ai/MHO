@@ -28,6 +28,9 @@
   try { token = localStorage.getItem('token') || ''; } catch (e) {}
   var toLogin = function () { location.replace('/login?next=' + encodeURIComponent(location.pathname)); return false; };
   var auth = { Authorization: 'Bearer ' + token, Accept: 'application/json' };
+  // ?review=1 (My Account > Privacy & consent): open the document even when it is already signed, and go back there
+  var REVIEW = /[?&]review=1(?:&|$)/.test(location.search);
+  var BACK = '/member/myaccount?tab=privacy';
   window.__mhoConsentGate = !token ? Promise.resolve(toLogin()) : fetch('/api/v1/me/consent', { headers: auth, cache: 'no-store' })
     .then(function (r) { return r.json().then(function (j) { return { r: r, j: j }; }); })
     .then(function (x) {
@@ -35,14 +38,16 @@
       var d = x.j && x.j.data;
       if (!d) { location.replace('/member/support'); return false; }
       if (d.segment !== SEG) { location.replace(d.page); return false; } // never show another segment's document
-      if (d.status === 'valid') { location.replace(d.continueUrl); return false; }
+      if (d.status === 'valid' && !REVIEW) { location.replace(d.continueUrl); return false; }
       var c = window[KEY];
       c.member = { id: d.member.id, firstName: d.member.firstName, lastName: d.member.lastName };
       c.termsVersion = d.termsVersion;
       c.submitUrl = '/api/v1/me/consent';
       c.headers = { Authorization: 'Bearer ' + token };
-      c.continueUrl = d.continueUrl;
+      c.continueUrl = REVIEW ? BACK : d.continueUrl;
       c.onDecline = function () {
+        // reviewing a signed consent: leaving without signing keeps the signature already on record
+        if (REVIEW && d.status === 'valid') { location.replace(BACK); return; }
         fetch('/api/v1/me/consent/decline', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, auth), body: '{}' })
           .catch(function () {})
           .then(function () { return fetch('/api/v1/me', { method: 'DELETE', headers: auth }).catch(function () {}); })

@@ -1,5 +1,6 @@
 "use client";
 import { Page, api } from "@/util";
+import ipCountry from "@/util/ipCountry";
 import { useQuery } from "@tanstack/react-query";
 import { Controller } from "react-hook-form";
 import {
@@ -140,9 +141,9 @@ function PhoneInput({ form, disabled, errors }) {
   const { data: { country } = {} } = useQuery({
     queryKey: ["country"],
     queryFn: async () => {
-      const resp = await api.get("/api/v1/get-country");
-      resp.country = resp.country.toLowerCase().trim();
-      return resp;
+      // never throws: an empty country when it cannot be found (util/ipCountry.js)
+      const resp = await ipCountry();
+      return { ...resp, country: String(resp.country || "").toLowerCase() };
     },
     enabled: [undefined, null].includes(value),
   });

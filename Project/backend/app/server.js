@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import fileUpload from "express-fileupload";
+import compression from "compression";
 import { realIp } from "../utils/clientIp.js";
 import mongoose from "mongoose";
 import { warmQualitySettings } from "../utils/qualitySettings.js";
@@ -30,6 +31,9 @@ const jsonBody = express.json();
         .set("view-engine", "twig")
         .set('views', "app/views")
         .use([
+            // gzip every answer: the gateway sends API answers as they are, and the profile questionnaires read large
+            // option lists (the job titles alone are 2.8 MB of JSON, about 10x smaller gzipped)
+            compression({ threshold: 1024 }),
             express.static("/src/public"),
             cors({
                 origin: [

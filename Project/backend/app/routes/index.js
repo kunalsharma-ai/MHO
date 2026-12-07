@@ -17,6 +17,8 @@ import meResponse from "./api/Response.js";
 import llmRouter from "./api/llm.js"
 import batchRouter from "./api/Batch.js"
 import rewardsRouter from "./api/Reward.js";
+import geoRouter from "./api/Geo.js";
+import { socials as socialsRouter, follow as followRouter } from "./api/Socials.js";
 
 import { isAuthenticated } from "../../utils/index.js";
 import { requireAdmin } from "../../utils/access.js";
@@ -40,6 +42,11 @@ router
     .use(securityHeaders)
     .use("/api/v1", bindRequest, sanitizeInput)
     // .use("/api/v1/llm", llmRouter)
+    // the visitor's country for pre-filling forms when /api/v1/get-country (security service) is not reachable
+    .use("/api/v1/geo", geoRouter)
+    // follow MHO on social media for bonus points: the pages, the member's requests and the admin's decision
+    .use("/api/v1/socials", socialsRouter)
+    .use("/api/v1/follow-social", followRouter)
     .use("/api/v1/answers", ansRouter)
     .use("/api/v1/auth", authRouter)
     .use("/api/v1/category", categoryRouter)

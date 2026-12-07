@@ -115,6 +115,15 @@ function loadStyle(href) {
   document.head.appendChild(link);
 }
 
+/** Loads the panel's questionnaire script and styles ahead of time (idle time on any member page), so My Profile opens at once. */
+export function prefetchSection(category) {
+  const section = sectionOf(category);
+  if (!section || typeof document === "undefined") return Promise.resolve();
+  const root = `${BASE}/${section.folder}/`;
+  if (section.style) loadStyle(root + section.style);
+  return loadScript(root + section.script).catch(() => {});
+}
+
 /**
  * primary: database names of the primary profiles (dashboard API d.profile.sections[].primary). The packages show them
  * first and open every other profile at once when all of them are complete (unlock "all").

@@ -42,8 +42,22 @@ async function credit(user, { activity, reward, id, source, status }) {
     }
 }
 
+// One sync per member at a time. The member area asks for the points from several places at once when a page opens
+// (header, dashboard, the profile questionnaire); they now share one sync instead of each walking every profile.
+// fresh: wait for a sync that is running and then run a new one (after an answer was saved, so it is counted).
+const running = new Map();
+export function syncPoints(user, { fresh = false } = {}) {
+    const key = String(user?._id);
+    const now = running.get(key);
+    if (now && !fresh) return now;
+    const job = (now ? now.catch(() => null) : Promise.resolve()).then(() => syncPointsNow(user));
+    const mine = job.finally(() => { if (running.get(key) === mine) running.delete(key); });
+    running.set(key, mine);
+    return mine;
+}
+
 /** Credits everything the member has earned and is not in the ledger yet. Resolves to { added, profiles }. */
-export async function syncPoints(user) {
+async function syncPointsNow(user) {
     const Reward = mongoose.model("Reward");
     const Response = mongoose.model("Response");
     const User = mongoose.model("User");
@@ -76,7 +90,7 @@ export async function syncPoints(user) {
     return { added, profiles: complete.map((s) => ({ slug: s.slug, name: s.name, points: s.notApplicable ? 0 : Number(s.points) || PROFILE_POINTS })) };
 }
 
-const kindOf = (r) => (Number(r.reward) < 0 ? "payout" : ({ Response: "survey", Profile: "profile", Referral: "referral" })[r.reference?.source] || "other");
+const kindOf = (r) => (Number(r.reward) < 0 ? "payout" : ({ Response: "survey", Profile: "profile", Referral: "referral", Social: "social" })[r.reference?.source] || "other");
 
 /** The ledger as the member area shows it, newest first. */
 export async function ledgerFor(user) {
@@ -102,7 +116,7 @@ export function summarize(rows) {
         pendingPoints: sum(earned.filter((r) => r.status === "Pending")),
         redeemPoints: paidOut,
         respPoints: by("survey"),
-        bySource: { survey: by("survey"), profile: by("profile"), referral: by("referral"), other: by("other") },
+        bySource: { survey: by("survey"), profile: by("profile"), referral: by("referral"), social: by("social"), other: by("other") },
         threshold: PAYOUT_THRESHOLD,
         conversionRate: CONVERSION_RATE,
     };
@@ -115,7 +129,7 @@ export async function readPoints(user) {
 }
 
 /** Sync, then read: what GET /api/v1/me/points answers. */
-export async function pointsFor(user) {
-    const { added, profiles } = await syncPoints(user);
+export async function pointsFor(user, { fresh = false } = {}) {
+    const { added, profiles } = await syncPoints(user, { fresh });
     return { ...(await readPoints(user)), added, profiles };
 }

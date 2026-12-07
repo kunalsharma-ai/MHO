@@ -26,7 +26,7 @@ export const inRange = (date, dateRange) => {
   return t >= from && t <= to;
 };
 const socialAction = (platform = "") => ({ facebook: "like", youtube: "subscription" })[String(platform).toLowerCase()] ?? "follow";
-const LEDGER_TYPE = { profile: "Profile", referral: "Referral", payout: "Payout", other: "Reward" };
+const LEDGER_TYPE = { profile: "Profile", referral: "Referral", payout: "Payout", social: "Social", other: "Reward" };
 
 export function buildRewardRows({ responses = [], socials = [], ledger = [], dateRange = [] }) {
   const rows = [];
@@ -46,8 +46,11 @@ export function buildRewardRows({ responses = [], socials = [], ledger = [], dat
       points: done ? (c ? (c.status === "Rejected" ? 0 : c.points) : Number(r?.points) || 0) : 0,
     });
   });
+  // an approved follow request is credited in the ledger (backend routes/api/Socials.js); that row is shown below
+  const inLedger = new Set(ledger.filter((l) => l.kind === "social" && l.reference).map((l) => String(l.reference)));
   socials.forEach((s, i) => {
     if (!SOCIAL_APPROVED_STATUS.includes(String(s?.status).toLowerCase())) return;
+    if (inLedger.has(String(s?._id))) return;
     const date = s?.rewardedAt ?? s?.verifiedAt ?? s?.updatedAt ?? s?.createdAt ?? null;
     if (!inRange(date, dateRange)) return;
     const platform = s?.platform ?? s?.name ?? "social";

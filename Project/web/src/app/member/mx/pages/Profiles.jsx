@@ -6,7 +6,8 @@ import React from "react";
 import { useSearchParams } from "next/navigation";
 import LoadingOverlay from "@/componentsMHO/LoadingOverlay";
 import ProfileSection, { sectionOf } from "../../components/ProfileSection";
-import OldProfiles from "../../(member pages)/profiles/page_old";
+// the old profile form is only needed when the panel's questionnaire cannot load: fetched only then
+const OldProfiles = React.lazy(() => import("../../(member pages)/profiles/page_old"));
 import { useMx } from "../data";
 import { PageHead, sectionTitle } from "../parts";
 import { sectionArt } from "../art";
@@ -56,7 +57,7 @@ export default function Profiles() {
       {!sectionOf(member.category) || failed ? (
         <>
           {failed && <div className="mx-alert bad" role="alert"><Icon name="alert" size={18} />Your panel&apos;s profile section could not be loaded, so the standard profile form is shown instead.</div>}
-          <div className="mx-card"><OldProfiles /></div>
+          <div className="mx-card"><React.Suspense fallback={<div className="mx-skel" style={{ minHeight: 320 }} />}><OldProfiles /></React.Suspense></div>
         </>
       ) : (
         <div className="mx-embed" style={{ borderRadius: 28, overflow: "hidden", boxShadow: "var(--sh-lg)" }}>
