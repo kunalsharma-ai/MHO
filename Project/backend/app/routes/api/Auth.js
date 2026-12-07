@@ -51,7 +51,7 @@ router
       const user = await userController.findOne({ mail: info.email.trim().toLowerCase() });
       if (!user) return signup();
       if (user?.isVerified?.email !== "verified") return go(`/?verifyemail=${encodeURIComponent(user.mail)}`);
-      if (user.accountStatus === "suspended" || user.isActive === false || user.isDeleted === true) return go("/login/?inactive=1");
+      if (user.accountStatus === "suspended" || user.memberStatus === "deleted" || user.isActive === false || user.isDeleted === true) return go("/login/?inactive=1");
       const jwt = Token.generate({
         _id: user._id,
         category: user.category,

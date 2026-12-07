@@ -74,6 +74,17 @@ export default mongooseModel(
       default: null,
       select: false,
     },
+    // Delete from MADP (Panel API Contract 1.3.0, admin.members.delete). A delete is soft: memberStatus "deleted"
+    // hides the member from MADP's lists, audiences and mailings and blocks sign-in (routes/api/Account.js, Auth.js,
+    // controller/User.js login, utils/isAuthenticated.js). Nothing is erased: deletedFrom keeps the status to go back
+    // to, and MADP can restore the member within 30 days (admin/members.js remove/undelete/purge). Unset means active.
+    // It sits beside accountStatus (pending / active / suspended), which it does not change.
+    memberStatus: { type: String, enum: ["active", "suspended", "banned", "archived", "closed", "deleted"] },
+    deletedAt: { type: Date },
+    deletedFrom: { type: String, trim: true },
+    deletedBy: { type: String, trim: true },
+    statusReason: { type: String, trim: true },
+    statusChangedAt: { type: Date },
     accountStatus: {
       // pending: registered, email not verified / no password yet · active: email verified and password set
       type: String,

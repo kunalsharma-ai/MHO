@@ -55,7 +55,8 @@ const yearsAgo = (n, now) => { const d = new Date(now); d.setUTCFullYear(d.getUT
 export async function query(origin, filter, now = new Date()) {
     const f = cleanFilter(filter);
     // suspended members are not invited, and the panel's own staff accounts (admins) are not panel members
-    const q = { origin, isDeleted: { $ne: true }, accountStatus: { $ne: "suspended" }, role: { $nin: STAFF } };
+    // and a member deleted from MADP (memberStatus "deleted", admin/members.js) gets no invites or messages
+    const q = { origin, isDeleted: { $ne: true }, accountStatus: { $ne: "suspended" }, memberStatus: { $ne: "deleted" }, role: { $nin: STAFF } };
     if (f.categories) {
         // members carry older spellings too ("Caregiver", "HCP"...): match every stored spelling of each segment
         q.category = await categoryCondition(User, origin, f.categories);

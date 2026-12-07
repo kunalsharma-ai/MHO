@@ -49,6 +49,10 @@ export default async function isAuthenticated(req, res, next) {
         if (!req.user) {
             return res.status(401).json({ status: "error", message: "Unauthorized [Unknown account]" })
         }
+        // a member deleted from MADP (admin/members.js) is signed out at once, whatever token they still hold
+        if (req.user.memberStatus === "deleted") {
+            return res.status(403).json({ status: "error", message: "This account is not active" })
+        }
         // a password change or reset ends every session that started before it
         if (req.user.passwordChangedAt && user.iat && user.iat * 1000 < new Date(req.user.passwordChangedAt).getTime() - 1000) {
             return res.status(401).json({ status: "error", message: "token expired" })

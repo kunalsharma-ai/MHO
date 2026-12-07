@@ -121,7 +121,7 @@ if (!MONGO) {
         for (const c of ["contract.discovery", "questions.read", "options.read", "questionnaires.read", "changes.members", "changes.answers", "changes.deletions", "special_category"])
             assert.ok(d.capabilities.includes(c), c);
         // the console's members, question bank and profiles (app/admin), and no other admin feature
-        assert.deepEqual(d.capabilities.filter((c) => c.startsWith("admin.")), ["admin.members", "admin.question_bank", "admin.profiles", "admin.segments", "admin.audiences", "admin.surveys", "admin.points", "admin.quality", "admin.tickets", "admin.teens", "admin.data_requests", "admin.help", "admin.content", "admin.messages", "admin.experts", "admin.switches", "admin.reminders", "admin.token", "admin.support.status", "admin.support.actions", "admin.quality_settings"]);
+        assert.deepEqual(d.capabilities.filter((c) => c.startsWith("admin.")), ["admin.members", "admin.question_bank", "admin.profiles", "admin.segments", "admin.audiences", "admin.surveys", "admin.points", "admin.quality", "admin.tickets", "admin.teens", "admin.data_requests", "admin.help", "admin.content", "admin.messages", "admin.experts", "admin.switches", "admin.reminders", "admin.token", "admin.support.status", "admin.support.actions", "admin.quality_settings", "admin.support.link", "admin.members.contact", "admin.members.delete", "admin.trash"]);
         assert.equal((await call("GET", "/api/v1/contract", { token: memberToken })).status, 403, "a member token fails loudly");
     });
 
