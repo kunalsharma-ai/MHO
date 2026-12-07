@@ -66,7 +66,14 @@ const intIn = (v, lo, hi) => {
   if (n < lo || n > hi) return ['range', { min: lo, max: hi }];
   return null;
 };
-const urlish = (v, host) => new RegExp(`^(https?:\\/\\/)?(www\\.|m\\.)?${host}\\/`, 'i').test(v);
+const socialLink = (v, hosts, ex) => {
+  if (!v) return null;
+  let u;
+  try { u = new URL(v); } catch { return ['socialUrl', { ex }]; }
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (!/^https?:$/.test(u.protocol) || !hosts.some((h) => host === h || host.endsWith('.' + h))) return ['socialUrl', { ex }];
+  return u.pathname.replace(/\/+$/, '') ? null : ['socialUrl', { ex }];
+};
 
 /**
  * @param {string} rule   rule name from caregiver.json
@@ -139,21 +146,18 @@ export function validate(rule, value, ctx = {}) {
     case 'url':
       if (!v) return null;
       return /^(https?:\/\/)?([\p{L}\d-]+\.)+[\p{L}]{2,24}(:\d{2,5})?(\/\S*)?$/u.test(v) ? null : ['url'];
+    // Social profiles take a link only (Kunal, 2026-12-07), the same check as the server (backend lib/socialLinks.js)
+    // and My Account > Social accounts: https:// + the platform's site + the member's own page.
     case 'x':
-      if (!v) return null;
-      return /^@?[A-Za-z0-9_]{1,15}$/.test(v) || urlish(v, '(x|twitter)\\.com') ? null : ['handle', { ex: '@yourname' }];
+      return socialLink(v, ['x.com', 'twitter.com'], 'https://x.com/yourname');
     case 'instagram':
-      if (!v) return null;
-      return /^@?(?!.*\.\.)(?!.*\.$)[A-Za-z0-9._]{1,30}$/.test(v) || urlish(v, 'instagram\\.com') ? null : ['handle', { ex: '@yourname' }];
+      return socialLink(v, ['instagram.com', 'instagr.am'], 'https://www.instagram.com/yourname');
     case 'youtube':
-      if (!v) return null;
-      return /^@?[A-Za-z0-9._-]{3,30}$/.test(v) || urlish(v, '(youtube\\.com|youtu\\.be)') ? null : ['handle', { ex: '@yourchannel' }];
+      return socialLink(v, ['youtube.com', 'youtu.be'], 'https://www.youtube.com/@yourchannel');
     case 'linkedin':
-      if (!v) return null;
-      return /^[A-Za-z0-9-]{3,100}$/.test(v) || urlish(v, '([a-z]{2}\\.)?linkedin\\.com') ? null : ['handle', { ex: 'linkedin.com/in/yourname' }];
+      return socialLink(v, ['linkedin.com', 'lnkd.in'], 'https://www.linkedin.com/in/yourname');
     case 'facebook':
-      if (!v) return null;
-      return /^[A-Za-z0-9.]{5,50}$/.test(v) || urlish(v, '(facebook|fb)\\.com') ? null : ['handle', { ex: 'facebook.com/yourname' }];
+      return socialLink(v, ['facebook.com', 'fb.com', 'fb.me'], 'https://www.facebook.com/yourname');
     case 'bankname':
       if (v.length < 2) return ['minChars', { n: 2 }];
       if (v.length > 80) return ['maxChars', { n: 80 }];

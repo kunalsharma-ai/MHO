@@ -129,6 +129,7 @@ const base = {
     errUrl: 'Please enter a valid web address starting with https://',
     errLinkedin: 'Please enter a valid LinkedIn URL.',
     errHandle: 'Please enter a valid username (letters, numbers, . and _).',
+    errSocialUrl: 'Please paste the full link to your profile, starting with https:// (e.g. {ex}).',
     errLicense: 'Licence numbers use 4–30 letters, digits, / or - and include at least one digit.',
     errOrg: 'Please enter a valid name (at least {n} characters).',
     errYear: 'Please enter a year between {min} and {max}.',

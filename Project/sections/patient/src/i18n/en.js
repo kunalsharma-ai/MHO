@@ -77,6 +77,7 @@ export default {
   'err.altSame': 'This must be different from your main email.',
   'err.zip': 'Please enter a valid postal code (e.g. {ex}).',
   'err.url': 'Please enter a valid website (e.g. example.com).',
+  'err.socialUrl': 'Please paste the full link to your profile, starting with https:// (e.g. {ex}).',
   'err.handle': 'Please enter a valid username or link (e.g. {ex}).',
   'err.bankname': 'Please enter a valid bank name.',
   'err.bankcode': 'Enter a valid IFSC (e.g. SBIN0001234), SWIFT/BIC or IBAN.',
