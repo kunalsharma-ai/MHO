@@ -127,7 +127,7 @@ async function storeShot(name, shot) {
     }
     throw last || new Error("no folder for screenshots");
 }
-const findShot = (name) => SHOT_DIRS.map((d) => path.join(d, path.basename(name))).find((f) => fs.existsSync(f)) || "";
+export const findShot = (name) => SHOT_DIRS.map((d) => path.join(d, path.basename(name))).find((f) => fs.existsSync(f)) || "";
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX = 5 * 1024 * 1024;
 const row = (f, u) => ({
