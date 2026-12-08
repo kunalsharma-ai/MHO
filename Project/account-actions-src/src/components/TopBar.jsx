@@ -17,8 +17,10 @@ export function Brand({ className = '' }) {
 
 /** Round theme button: the sun and moon swap with a rotating morph */
 export function ThemeButton() {
-  const { theme, toggleTheme } = useApp();
+  const { theme, toggleTheme, themeLocked } = useApp();
   const dark = theme === 'dark';
+  // opened from the member area: light / dark follows the member area's own switch (#115)
+  if (themeLocked) return null;
   return (
     <button type="button" className={`themer ${dark ? 'is-dark' : 'is-light'}`} onClick={toggleTheme} data-sfx="none"
       aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} title={dark ? 'Light theme' : 'Dark theme'}>
