@@ -2,7 +2,7 @@
 // GET /api/v1/contract tells MADP which contract version this backend speaks and which capabilities it serves, so
 // MADP only calls those. It holds no personal data. Admin or integrated-app token only, like the changes feeds.
 export const CONTRACT = "madp-panel-api";
-export const CONTRACT_VERSION = "1.11.0";
+export const CONTRACT_VERSION = "1.12.0";
 
 // What this backend serves for every tenant (routes/api/Question.js, Option.js, Profile.js, User.js, Changes.js).
 // Plus the super admin console's members, question bank, profiles, segments and audiences, surveys, points, quality
@@ -62,6 +62,8 @@ export const CAPABILITIES = [
     "admin.question_bank.option",
     // members' social follow requests: list, screenshot, approve/reject (app/admin/socialfollows.js), contract 1.11.0
     "admin.social_follows",
+    // members' ratings from the About section: list, approve/reject (app/admin/ratings.js), contract 1.12.0
+    "admin.ratings",
     // MyHealthOpinions answers are health data (special category) on every tenant of this backend
     "special_category"
 ];
