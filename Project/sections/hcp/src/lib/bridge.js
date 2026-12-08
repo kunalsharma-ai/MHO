@@ -171,6 +171,11 @@ const failed = (error) => window.dispatchEvent(new CustomEvent('mho:save-failed'
 function payload(values) {
   const out = {};
   for (const [key, value] of Object.entries(values)) {
+    if (key === 'fullname::parts') {
+      // #113: the name's parts go with it, so the account gets the same first / middle / last name (backend lib/accountName.js)
+      if (value && typeof value === 'object') for (const k of ['first', 'middle', 'last']) out[`fullname__${k}`] = String(value[k] ?? '');
+      continue;
+    }
     if (key.endsWith('::parts')) continue;
     if (value && typeof value === 'object' && !Array.isArray(value)) continue;
     const name = key.endsWith('::other') ? `${key.slice(0, -7)}_specify` : key;
@@ -261,8 +266,11 @@ function valuesOf(profile, questions) {
     own[name] = toValue(q, raw);
     if (rawFound[`${name}_specify`]) own[`${name}::other`] = String(rawFound[`${name}_specify`]);
     if (name === 'fullname') {
+      // #113: the server answers the name from the account (My Account) with its parts; use them, not a guess from the words
       const words = String(own[name]).trim().split(/\s+/);
-      own['fullname::parts'] = { first: words[0] || '', middle: words.length > 2 ? words.slice(1, -1).join(' ') : '', last: words.length > 1 ? words[words.length - 1] : '' };
+      own['fullname::parts'] = rawFound.fullname__first !== undefined
+        ? { first: String(rawFound.fullname__first || ''), middle: String(rawFound.fullname__middle || ''), last: String(rawFound.fullname__last || '') }
+        : { first: words[0] || '', middle: words.length > 2 ? words.slice(1, -1).join(' ') : '', last: words.length > 1 ? words[words.length - 1] : '' };
     }
   }
   return own;

@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useWallet } from '../lib/wallet.js';
 import { useI18n } from '../lib/i18n.js';
 import { sound } from '../lib/sound.js';
 import { flyToken } from '../lib/tokenflight.js';
@@ -91,12 +92,14 @@ function CareCircle({ mounted, survey, statuses, meta, gemSeen, g, runnerOpen, n
   const items = g.items;
   const seen = mounted ? gemSeen : {};
   const tot = mounted ? seenTotalsOf(meta, seen) : { pts: 0, qs: 0 };
+  // the wallet shows the member's real balance, the same number as the member area's header (#111)
+  const wallet = useWallet(tot.pts);
   const max = useMemo(() => maxOf(items), [items]);
   const doneCount = mounted ? items.filter((p) => meta.completed?.[p.id]).length : 0;
   const lv = levelOf(tot.qs), nx = nextLevelOf(tot.qs), li = levelIndex(tot.qs);
   const r = rules();
-  const cashNext = nextCashOf(tot.pts);
-  const cashPct = (tot.pts % r.pointsPerUsd) / r.pointsPerUsd;
+  const cashNext = nextCashOf(wallet);
+  const cashPct = (wallet % r.pointsPerUsd) / r.pointsPerUsd;
   const fill = max.qs ? Math.min(1, tot.qs / max.qs) : 0;
   const { rings, d } = useMemo(() => orbitLayout(items), [items]);
 
@@ -275,8 +278,8 @@ function CareCircle({ mounted, survey, statuses, meta, gemSeen, g, runnerOpen, n
           <p className="ledger-who"><span className="emo" aria-hidden="true">🫶</span> {t('cc.ledgerFor', { name: who })}</p>
           <div className="lg-card lg-pts">
             <small>{t('cc.points')}</small>
-            <div className="lg-big"><span className="lg-coin" aria-hidden="true">♥</span><RollNumber value={tot.pts} format={(n) => nf.format(n)} label={t('rw.pill', { n: nf.format(tot.pts) })} /></div>
-            <span className="lg-sub">≈ <b>{usd(tot.pts, lang)}</b> · {t('cc.toCash', { n: nf.format(cashNext - tot.pts), usd: usd(cashNext, lang) })}</span>
+            <div className="lg-big"><span className="lg-coin" aria-hidden="true">♥</span><RollNumber value={wallet} format={(n) => nf.format(n)} label={t('rw.pill', { n: nf.format(wallet) })} /></div>
+            <span className="lg-sub">≈ <b>{usd(wallet, lang)}</b> · {t('cc.toCash', { n: nf.format(cashNext - wallet), usd: usd(cashNext, lang) })}</span>
             <span className="lg-bar" aria-hidden="true"><i style={{ transform: `scaleX(${cashPct})` }} /></span>
           </div>
           <div className="lg-card lg-qs" style={{ '--lc': lv.c }}>

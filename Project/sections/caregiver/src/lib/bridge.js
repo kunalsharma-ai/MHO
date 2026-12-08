@@ -216,7 +216,22 @@ function payload(name, ans) {
   if (ans.s) return { [name]: null };
   const out = { [name]: ans.v === '__other__' ? ans.o : ans.v };
   if (ans.o) out[`${name}_specify`] = ans.o;
+  // #113: the name's parts go with it, so the account gets the same first / middle / last name (backend lib/accountName.js)
+  if (name === 'fullname' && ans.parts) {
+    const pt = ans.parts;
+    out.fullname__first = pt.first ?? pt.f ?? '';
+    out.fullname__middle = pt.middle ?? pt.m ?? '';
+    out.fullname__last = pt.last ?? pt.l ?? '';
+  }
   return out;
+}
+
+// #113: the server answers the name from the account (My Account) with its parts; keep them, so the Middle name box
+// shows the account's middle name instead of a guess from the words of the full name
+function withName(name, ans, resp) {
+  if (name !== 'fullname' || !ans || !resp || resp.fullname__first === undefined) return ans;
+  const f = String(resp.fullname__first || ''), m = String(resp.fullname__middle || ''), l = String(resp.fullname__last || '');
+  return { ...ans, parts: { first: f, middle: m, last: l } };
 }
 
 export function saveAnswer(name, ans) {
@@ -305,7 +320,7 @@ export async function hydrate(survey, store) {
   rawFound.country = upperCountry(rawFound.country);
   const answers = {};
   for (const n of names) {
-    const a = guess(n, rawFound);
+    const a = withName(n, guess(n, rawFound), rawFound);
     if (a) answers[n] = a;
   }
   const cards = cardsOf(survey);
@@ -319,7 +334,7 @@ export async function ensureProfile(survey, id, store) {
   const loaded = await detail(profile);
   const patch = {};
   for (const n of loaded.profile.questions) {
-    const a = toAnswer(n, loaded.questions[n], rawFound);
+    const a = withName(n, toAnswer(n, loaded.questions[n], rawFound), rawFound);
     if (a) patch[n] = a;
   }
   store.set((s) => {

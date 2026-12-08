@@ -4,6 +4,7 @@ import { useI18n } from '../lib/i18n.js';
 import { useStore } from '../lib/store.js';
 import { sound } from '../lib/sound.js';
 import { rewardOf, totals, levelOf, usd } from '../lib/rewards.js';
+import { useWallet } from '../lib/wallet.js';
 import { kindOf, profileIdList } from '../lib/access.js';
 import Counter from './Counter.jsx';
 
@@ -376,6 +377,7 @@ function RewardBurst({ profile, firstTime }) {
   const meta = useStore((s) => s.meta);
   const r = rewardOf(profile.id);
   const now = totals(meta);
+  const balance = useWallet(now.pts); // "Balance" is the member's real balance, as in the header (#111)
   const before = { pts: now.pts - (firstTime ? r.pts : 0), qs: now.qs - (firstTime ? r.qs : 0) };
   const [step, setStep] = useState(firstTime ? 0 : 3);
   const lvBefore = levelOf(before.qs), lvNow = levelOf(now.qs);
@@ -408,7 +410,7 @@ function RewardBurst({ profile, firstTime }) {
         <p className="rb-kept"><span className="emo" aria-hidden="true">✅</span> {t('cel.kept', { pts: nf.format(r.pts), qs: nf.format(r.qs) })}</p>
       )}
       <p className={'rb-total' + (step >= 3 ? ' on' : '')}>
-        {t('cel.total', { pts: nf.format(now.pts), usd: usd(now.pts, lang), qs: nf.format(now.qs) })}
+        {t('cel.total', { pts: nf.format(balance), usd: usd(balance, lang), qs: nf.format(now.qs) })}
         <span className="rb-lv" style={{ '--c1': lvNow.c[0], '--c2': lvNow.c[1] }}><span className="emo" aria-hidden="true">{lvNow.emoji}</span> {t('lv.' + lvNow.key)}{lvNow.rank ? ' ' + lvNow.rank : ''}</span>
       </p>
       {leveled && step >= 3 && <p className="rb-up" role="status"><span className="emo" aria-hidden="true">🎉</span> {t('rw.levelUp', { level: t('lv.' + lvNow.key) })}</p>}

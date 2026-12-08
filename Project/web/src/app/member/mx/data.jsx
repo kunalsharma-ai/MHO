@@ -7,7 +7,7 @@
 import React from "react";
 import { api } from "@/util";
 import { useMember } from "@/Context";
-import { useRewardsTick, fetchRewardBalance } from "@/hooks/useRewardsRefresh";
+import { useRewardsTick, fetchRewardBalance, publishBalance } from "@/hooks/useRewardsRefresh";
 import { loadRewardRows } from "./rewardsData";
 import { streakOf } from "./engage";
 import { tr } from "./i18n";
@@ -171,6 +171,7 @@ export function MxProvider({ children }) {
           redeemed: Number(x.redeemPoints) || 0, bySource: x.bySource || {}, history: Array.isArray(x.history) ? x.history : [],
           threshold: Number(x.threshold) || 0, rate: Number(x.conversionRate) || 0, ready: true, failed: false,
         };
+        publishBalance(next.points); // the profile section's wallet shows the same number as the header (#111)
         // the same answer as before (the regular re-read): keep the old object, so nothing below reloads or redraws
         setBalance((b) => (b.ready && !b.failed && JSON.stringify(b) === JSON.stringify(next) ? b : next));
       })

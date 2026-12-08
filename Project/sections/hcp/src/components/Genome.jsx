@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useWallet } from '../lib/wallet.js';
 import { useI18n } from '../i18n/index.jsx';
 import { metaOf } from '../data/profileMeta.js';
 import { bond, fly, coin, quality, profileOpen, milestone as milestoneSound } from '../lib/sound.js';
@@ -168,6 +169,8 @@ function Genome({ mounted, completed, seen, pr, runnerOpen, onOpen, dispatch }) 
   const done = mounted ? completed : {};
   const seenM = mounted ? seen : {};
   const tot = seenTotalsOf(done, seenM);
+  // the wallet shows the member's real balance, the same number as the member area's header (#111)
+  const wallet = useWallet(tot.pts);
   const r = rules();
   const doneCount = pr.done;
   const ms = nextMilestone(doneCount, items.length);
@@ -311,7 +314,7 @@ function Genome({ mounted, completed, seen, pr, runnerOpen, onOpen, dispatch }) 
             <span className="gs-ic" aria-hidden="true"><svg viewBox="0 0 32 32"><g transform="rotate(-38 16 16)"><rect x="3" y="10" width="26" height="12" rx="6" className="cap-b" /><path d="M9 10h7v12H9a6 6 0 0 1 0-12z" className="cap-a" /><rect x="6.5" y="12.4" width="8" height="2.4" rx="1.2" className="cap-s" /></g></svg></span>
             <div className="gs-body">
               <p className="gs-lbl">{t('ledgerPoints')}</p>
-              <RollNumber value={tot.pts} format={fmtNum} className="gs-num" label={t('walletPts', { n: fmtNum(tot.pts) })} />
+              <RollNumber value={wallet} format={fmtNum} className="gs-num" label={t('walletPts', { n: fmtNum(wallet) })} />
               <p className="gs-sub">+{fmtNum(r.pointsPerProfile)} {t('perProfile')}</p>
             </div>
           </div>

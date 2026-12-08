@@ -3,7 +3,7 @@ import express from "express";
 import { expressRoute, expressView, isAuthenticated, fsLogger, Mutate, Token } from "../../utils/index.js"
 import JWT from "jsonwebtoken";
 import { limit } from "../../utils/security.js";
-import { fileAccountAction, myRequests, AccountActionError } from "../../member/accountActions.js";
+import { fileAccountAction, myRequests, checkPassword, AccountActionError } from "../../member/accountActions.js";
 import {
   User as userController
 } from "../../controller/index.js";
@@ -99,6 +99,18 @@ router.post("/delete", limit(10, 15), isAuthenticated, async (req, res) => {
     if (e instanceof AccountActionError) return res.status(e.status).json({ status: "error", error: e.code, message: e.message });
     fsLogger.Log(`auth/delete failed: ${e?.message}`);
     res.status(500).json({ status: "error", error: "server_error", message: "Something went wrong. Please try again." });
+  }
+});
+// The page asks for the member's password before it shows the choices: checked here against the signed-in account,
+// no captcha (the member is already signed in). Answers { status, message, data: [] } (issue #112).
+router.post("/delete/verify", limit(10, 15), isAuthenticated, async (req, res) => {
+  try {
+    await checkPassword(req.user, req.origin, req.body?.password);
+    res.json({ status: "success", message: "Password confirmed.", data: [] });
+  } catch (e) {
+    if (e instanceof AccountActionError) return res.status(e.status).json({ status: "error", message: e.message, data: [] });
+    fsLogger.Log(`auth/delete/verify failed: ${e?.message}`);
+    res.status(500).json({ status: "error", message: "Something went wrong. Please try again.", data: [] });
   }
 });
 router.get("/delete", isAuthenticated, async (req, res) => {
