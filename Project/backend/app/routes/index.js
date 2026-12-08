@@ -35,6 +35,7 @@ import guardianRouter from "./api/Guardian.js";
 import changesRouter from "./api/Changes.js";
 import contractRouter from "./api/Contract.js";
 import adminRouter from "../admin/routes.js";
+import testimonialRouter from "./api/Testimonial.js";
 const router = express.Router();
 router
     // every answer gets the browser security headers; member routes run in their own request context (so two
@@ -48,6 +49,7 @@ router
     // the website's Live help chat and Contact form: a ticket plus a mail to the support team (#100)
     .use("/api/v1", enquiryRouter)
     // follow MHO on social media for bonus points: the pages, the member's requests and the admin's decision
+    .use("/api/v1/testimonial", testimonialRouter)
     .use("/api/v1/socials", socialsRouter)
     .use("/api/v1/follow-social", followRouter)
     .use("/api/v1/answers", ansRouter)

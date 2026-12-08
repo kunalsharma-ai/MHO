@@ -43,3 +43,4 @@ export { default as QualitySetting } from "./QualitySetting.js";
 export { default as SupportLink } from "./SupportLink.js";
 export { default as Social } from "./Social.js";
 export { default as SocialFollow } from "./SocialFollow.js";
+export { default as Testimonial } from "./Testimonial.js";
