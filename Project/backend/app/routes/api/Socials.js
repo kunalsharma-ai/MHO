@@ -14,6 +14,7 @@
 import express from "express";
 import fs from "fs";
 import path from "path";
+import os from "os";
 import crypto from "crypto";
 import mongoose from "mongoose";
 import { Social, SocialFollow, Reward, User } from "../../model/index.js";
@@ -100,7 +101,33 @@ socials.get("/:id", requireAdmin, wrap(async (req, res) => {
 }));
 
 // ---- follow requests ---------------------------------------------------------------------------------------------------
-const SHOTS = process.env.MHO_SOCIAL_SHOTS || "/src/public/social/screenshots"; // docker-compose mounts ./uploads here
+// Where screenshots go. The API runs as the "node" user in /app (backend Dockerfile), so the old fixed folder
+// /src/public/social/screenshots (docker-compose mounts ./uploads there, which the server creates owned by root) could
+// not be written: every "Verify" ended in "Something went wrong" (issue #114). The first folder that can be written is
+// used, and screenshots are read back from any of them. Keep MHO_SOCIAL_SHOTS (or the mounted folder) writable by
+// uid 1000 so screenshots survive a redeploy; the fallbacks inside the container do not.
+const SHOT_DIRS = [...new Set([
+    process.env.MHO_SOCIAL_SHOTS,
+    "/src/public/social/screenshots",
+    path.join(process.cwd(), "uploads", "social"),
+    path.join(os.tmpdir(), "mho-social-screenshots"),
+].filter(Boolean))];
+async function storeShot(name, shot) {
+    let last;
+    for (const dir of SHOT_DIRS) {
+        try {
+            fs.mkdirSync(dir, { recursive: true });
+            const file = path.join(dir, name);
+            if (typeof shot.mv === "function") await shot.mv(file);
+            else fs.writeFileSync(file, shot.data);
+            return file;
+        } catch (e) {
+            last = e;
+        }
+    }
+    throw last || new Error("no folder for screenshots");
+}
+const findShot = (name) => SHOT_DIRS.map((d) => path.join(d, path.basename(name))).find((f) => fs.existsSync(f)) || "";
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX = 5 * 1024 * 1024;
 const row = (f, u) => ({
@@ -126,9 +153,12 @@ follow.post("/verify", requireMember, wrap(async (req, res) => {
     if (open?.status === "approved") return bad(res, 409, "This follow is already verified and rewarded.");
     if (open?.status === "pending") return bad(res, 409, "Your request for this page is waiting for verification.");
     const name = `${crypto.randomBytes(12).toString("hex")}.${ext}`;
-    fs.mkdirSync(SHOTS, { recursive: true });
-    if (typeof shot.mv === "function") await shot.mv(path.join(SHOTS, name));
-    else fs.writeFileSync(path.join(SHOTS, name), shot.data);
+    try {
+        await storeShot(name, shot);
+    } catch (e) {
+        console.error("socials: the screenshot could not be stored:", e.message);
+        return bad(res, 500, "Your screenshot could not be saved. Please try again in a few minutes.");
+    }
     const doc = await SocialFollow.create({ origin: req.origin, user: req.user._id, platform, socialId, screenshot: name, points: Number(target.points) || 0, status: "pending" });
     ok(res, "Sent for verification. An admin will review it soon.", [row(doc.toObject())]);
 }));
@@ -160,8 +190,8 @@ follow.patch("/verify/:id", requireAdmin, wrap(async (req, res) => {
 follow.get("/screenshot/:id", requireAdmin, wrap(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, "Not found");
     const f = await SocialFollow.findOne({ _id: req.params.id, origin: req.origin }).lean();
-    const file = f?.screenshot ? path.join(SHOTS, path.basename(f.screenshot)) : "";
-    if (!file || !fs.existsSync(file)) return bad(res, 404, "Not found");
+    const file = f?.screenshot ? findShot(f.screenshot) : "";
+    if (!file) return bad(res, 404, "Not found");
     res.set("Cache-Control", "private, no-store");
     res.sendFile(file);
 }));

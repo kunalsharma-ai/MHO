@@ -12,6 +12,7 @@ import { surfaceVars } from '../lib/patterns.js';
 import { sfx, fanfare } from '../lib/sound.js';
 import { asset } from '../lib/asset.js';
 import { rewardOf, codeOf, seenTotalsOf } from '../lib/rewards.js';
+import { useWallet } from '../lib/wallet.js';
 import { ChoiceField, ComboField, TextField, RangeField, PhoneField, FileField, NameField, splitName, joinName } from './Fields.jsx';
 import { AnimatedLogo } from './Brand.jsx';
 import RollNumber from './RollNumber.jsx';
@@ -28,6 +29,7 @@ export function FlowBar({ slug, onClose, children }) {
   const { state } = useStore();
   const { t, p, fmtNum } = useI18n();
   const tot = seenTotalsOf(state.completed, state.seen);
+  const wallet = useWallet(tot.pts); // the member's real balance, as in the header (#111)
   const m = metaOf(slug);
   return (
     <header className="flowbar">
@@ -38,7 +40,7 @@ export function FlowBar({ slug, onClose, children }) {
         <span className="fb-name"><small className="mono">{codeOf(slug)}</small><strong>{p(slug)}</strong></span>
       </div>
       <div className="fb-wallet" role="group" aria-label={t('walletTitle')}>
-        <span className="w-pill w-pts" id="fw-pts"><span className="w-dot" aria-hidden="true" /><RollNumber value={tot.pts} format={fmtNum} className="w-num" label={t('walletPts', { n: fmtNum(tot.pts) })} /><small aria-hidden="true">{t('pts')}</small></span>
+        <span className="w-pill w-pts" id="fw-pts"><span className="w-dot" aria-hidden="true" /><RollNumber value={wallet} format={fmtNum} className="w-num" label={t('walletPts', { n: fmtNum(wallet) })} /><small aria-hidden="true">{t('pts')}</small></span>
         <span className="w-pill w-qs" id="fw-qs"><span className="w-dot" aria-hidden="true" /><RollNumber value={tot.qs} format={fmtNum} className="w-num" label={t('walletQsPlain', { n: fmtNum(tot.qs) })} /><small aria-hidden="true">{t('qsShort')}</small></span>
       </div>
       <button type="button" className="icon-btn fb-close" onClick={onClose} aria-label={t('close')}>✕</button>

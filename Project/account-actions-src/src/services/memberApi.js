@@ -37,12 +37,15 @@ export function createMemberApi({ memberId = '', memberMail = '', onSignedOut } 
     getAccountStatus: async () => ({ status: 'active' }),
     getCurrentRequest: async () => null,
     async verifyPassword(value) {
-      const { ok, status } = await send('/api/v1/user/login', 'POST', { mail: memberMail, password: value });
+      // checked against the signed-in account (backend routes/api/Auth.js). The page used to sign in again with
+      // /api/v1/user/login, which needs a captcha it cannot show, so even the right password was refused (#112).
+      const { ok, status } = await send('/api/v1/auth/delete/verify', 'POST', { password: value });
       if (ok) {
         attempts = 0;
         password = value;
         return { ok: true, token: 'verified' };
       }
+      if (status === 429) return { ok: false, error: 'too_many_attempts', retryAfter: LOCK_SECONDS };
       if (status !== 401 && status !== 400) throw new ApiError('We could not verify your password. Please try again.');
       attempts += 1;
       if (attempts >= MAX_ATTEMPTS) {

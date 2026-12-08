@@ -493,7 +493,7 @@ function IdStrip() {
 }
 
 function AccountInner({ initialTab }) {
-  const { member, panel, d } = useMx();
+  const { member, panel, d, mode } = useMx();
   const params = useSearchParams();
   const router = useRouter();
   const want = params?.get("tab") || initialTab || "personal";
@@ -520,7 +520,7 @@ function AccountInner({ initialTab }) {
         {tab === "close" && (
           <div className="mx-form">
             <p className="mx-muted">You can pause or delete your account. Deletion asks you to confirm by email, and you can restore the account within 30 days; after that its data is removed. Unredeemed points are shown before you confirm.</p>
-            <DeleteAccountSection />
+            <DeleteAccountSection theme={mode === "dark" ? "dark" : "light"} />
           </div>
         )}
       </section>

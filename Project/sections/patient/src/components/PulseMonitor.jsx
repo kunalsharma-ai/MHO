@@ -2,6 +2,7 @@ import { forwardRef, memo, useEffect, useImperativeHandle, useLayoutEffect, useM
 import { useI18n } from '../lib/i18n.js';
 import { sound } from '../lib/sound.js';
 import { LEVELS, levelOf, nextCash, rewardOf, rules, usd } from '../lib/rewards.js';
+import { useWallet } from '../lib/wallet.js';
 import { fly, floatText, wait } from '../lib/flight.js';
 import Logo from './Logo.jsx';
 import Counter from './Counter.jsx';
@@ -30,7 +31,9 @@ function ecgPath(amp) {
   return d;
 }
 
-const PulseMonitor = forwardRef(function PulseMonitor({ survey, statuses, access, delivered, pts, qs, name, onOpen, onLocked }, ref) {
+const PulseMonitor = forwardRef(function PulseMonitor({ survey, statuses, access, delivered, pts: ownPts, qs, name, onOpen, onLocked }, ref) {
+  // the wallet shows the member's real balance, the same number as the member area's header (#111)
+  const pts = useWallet(ownPts);
   const { t, tc, nf, lang } = useI18n();
   const R = rules();
   const [filter, setFilter] = useState('all');

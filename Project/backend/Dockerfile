@@ -40,6 +40,8 @@ FROM node:22-alpine AS production
 WORKDIR /app
 # The API writes log files into its work folder, so the node user must own it.
 RUN chown node:node /app
+# Screenshots sent with "Verify follow" when no writable folder is mounted (routes/api/Socials.js, #114)
+RUN mkdir -p /app/uploads/social && chown -R node:node /app/uploads
 ENV NODE_ENV=production
 ENV port=3000
 # Copy the built folder: it holds node_modules, which a plain `COPY . .` here would not (they are dockerignored).

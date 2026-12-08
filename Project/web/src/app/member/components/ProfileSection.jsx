@@ -6,6 +6,7 @@ import {
   bumpRewards,
   creditCardRewards,
   creditQualityScore,
+  currentBalance,
   readPaidProfiles,
 } from "@/hooks/useRewardsRefresh";
 
@@ -143,6 +144,8 @@ export default function ProfileSection({ view = "all", categories, onFail, onIte
     const root = `${BASE}/${section.folder}/`;
     window.MHO_HOST = {
       category: user.category,
+      // the member's points balance, the number in the header; the packages show it in their wallet (#111)
+      get balance() { return currentBalance(); },
       screenOut: SCREEN_OUT[key],
       signOut: async (target) => {
         try {

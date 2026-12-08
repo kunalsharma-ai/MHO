@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store.js';
 import { sound } from '../lib/sound.js';
 import { totalsOf, rewardOf, levelOf, usd } from '../lib/rewards.js';
+import { useWallet } from '../lib/wallet.js';
 import { hostEl } from '../lib/host.js';
 import { AnimatedLogo } from './Brand.jsx';
 import RollNumber from './RollNumber.jsx';
@@ -211,6 +212,7 @@ function LocketReward({ profile, firstTime }) {
   const { t, nf, lang } = useI18n();
   const metaS = useStore((s) => s.meta);
   const tot = useMemo(() => totalsOf(metaS), [metaS]);
+  const wallet = useWallet(tot.pts); // "New total" is the member's real balance, as in the header (#111)
   const rw = rewardOf(profile.id);
   const [on, setOn] = useState(!firstTime);
   useEffect(() => {
@@ -241,7 +243,7 @@ function LocketReward({ profile, firstTime }) {
       </div>
       <p className="lk-note">
         {firstTime
-          ? t('cel.vrTotal', { pts: nf.format(tot.pts), usd: usd(tot.pts, lang), qs: nf.format(tot.qs), level: t('lvl.' + L.key) })
+          ? t('cel.vrTotal', { pts: nf.format(wallet), usd: usd(wallet, lang), qs: nf.format(tot.qs), level: t('lvl.' + L.key) })
           : t('cel.vrKept')}
       </p>
     </div>

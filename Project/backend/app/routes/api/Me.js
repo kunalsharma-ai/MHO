@@ -22,6 +22,7 @@ import { REFUSAL_TEXT } from "../../lib/guardian.js";
 import { pointsFor } from "../../lib/points.js";
 import { getSettings as qualitySettings } from "../../utils/qualitySettings.js";
 import { fillFromAccount } from "../../lib/accountAnswers.js";
+import { nameAnswers, syncNameFromProfile, NameChangeError, NAME_KEY } from "../../lib/accountName.js";
 import { socialAnswersError } from "../../lib/socialLinks.js";
 Date.prototype.resetTime = function (type = "start") {
     if (type === "end") {
@@ -96,7 +97,9 @@ router
             const asked = Array.isArray(req.body?.questions) ? req.body.questions.map(String) : [];
             let temp = Mutate(await answerController.getAnswers({ user: req.user._id, question: { $in: asked } }))
             // the address given at sign-up, for questions the member has not answered in a profile yet (#44)
-            return { message, data: { ...data, ...fillFromAccount(data, asked, temp), ...temp } };
+            // #113: the name question always shows the name on the account (My Account), with its parts
+            const name = asked.includes(NAME_KEY) ? nameAnswers(data) : {};
+            return { message, data: { ...data, ...fillFromAccount(data, asked, temp), ...temp, ...name } };
         },
         userController
     ))
@@ -179,6 +182,8 @@ router
             // social accounts: WhatsApp a number only, the others a profile link only (lib/socialLinks.js)
             const socialProblem = socialAnswersError(req.body);
             if (socialProblem) throw new Error(socialProblem);
+            // #113: a name answered here is the account name (lib/accountName.js)
+            await syncNameFromProfile(req.user._id, req.body);
             const questions = Object.keys(req.body);
             const answers = questions.map(fld => {
                 return {
@@ -333,8 +338,15 @@ router
     .patch(async (req, res) => {
         try {
             const user = req.user;
+            if (!user || Object.keys(req.body || {}).length < 1) return res.status(400).json({ status: "error", message: "Invalid request" });
+            // #113: the name answered in the Basic profile is the account name, changed under My Account's rule
+            try {
+                await syncNameFromProfile(user._id, req.body);
+            } catch (e) {
+                if (e instanceof NameChangeError) return res.status(e.status).json({ status: "error", code: "NAME_LOCKED", message: e.message, data: [] });
+                throw e;
+            }
             const questions = Object.keys(req.body || {});
-            if (!user || questions.length < 1) return res.status(400).json({ status: "error", message: "Invalid request" });
             answerController.request = req;
             const result = await answerController.save(questions.map((fld) => ({ user: user._id, question: fld, answer: req.body[fld] })));
             if (result.refused.length && !result.saved.length) {
@@ -557,6 +569,13 @@ router.patch("/details", async (req, res) => {
         // straight to the collection: the schema's phone setter and validator expect another format
         await User.collection.updateOne({ _id: me._id }, { $set: set });
         const after = await User.findById(me._id).select("name phone selfEdits").lean();
+        // #113: the Basic profile's name answer follows the account name
+        if (b.name !== undefined) {
+            try {
+                answerController.request = req;
+                await answerController.save([{ user: req.user._id, question: NAME_KEY, answer: nameAnswers(after)[NAME_KEY] || "" }]);
+            } catch (e) { console.error("me/details name answer:", e.message); }
+        }
         eventStream.emitEvent("user-updated", { ...req.user, name: after.name, phone: after.phone });
         const what = b.name !== undefined && b.phone !== undefined ? "Your name and mobile number were" : b.name !== undefined ? "Your name was" : "Your mobile number was";
         return res.json({ status: "success", message: `${what} changed. This change can be made only once.`, data: [{ name: after.name, phone: after.phone, selfEdits: after.selfEdits }] });

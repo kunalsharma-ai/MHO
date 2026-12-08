@@ -67,8 +67,11 @@ export function AppProvider({ children, rootRef, forcedTheme }) {
     return () => { root.removeEventListener('pointerdown', onDown); root.removeEventListener('click', onClick); };
   }, [rootRef]);
 
-  const value = useMemo(() => ({ theme, setTheme, toggleTheme, soundOn, toggleSound, mood, setMood, lockMood, setBaseMood, toast }),
-    [theme, setTheme, toggleTheme, soundOn, toggleSound, mood, setMood, lockMood, setBaseMood, toast]);
+  // a theme given by the page that opens this one (the member area's light / dark mode) is followed, not changed here (#115)
+  const themeLocked = forcedTheme === 'light' || forcedTheme === 'dark';
+  useEffect(() => { if (themeLocked) setThemeState(forcedTheme); }, [themeLocked, forcedTheme]);
+  const value = useMemo(() => ({ theme, setTheme, toggleTheme, themeLocked, soundOn, toggleSound, mood, setMood, lockMood, setBaseMood, toast }),
+    [theme, setTheme, toggleTheme, themeLocked, soundOn, toggleSound, mood, setMood, lockMood, setBaseMood, toast]);
 
   return (
     <AppCtx.Provider value={value}>

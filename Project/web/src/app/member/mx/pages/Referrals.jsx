@@ -130,6 +130,9 @@ function FollowUs() {
   const submit = async (e) => {
     e.preventDefault();
     if (!pick || !shot || !sid.trim()) return;
+    // the same limits as the server (backend routes/api/Socials.js), said before the upload instead of after it (#114)
+    if (shot.type && !["image/jpeg", "image/png", "image/webp"].includes(shot.type)) { setErr("The screenshot must be a JPG, PNG or WebP image."); return; }
+    if (shot.size > 5 * 1024 * 1024) { setErr("The screenshot is too large. Please keep it under 5 MB."); return; }
     setBusy(true); setErr("");
     const fd = new FormData();
     fd.append("platform", pick.platform); fd.append("socialId", sid.trim()); fd.append("screenshot", shot);

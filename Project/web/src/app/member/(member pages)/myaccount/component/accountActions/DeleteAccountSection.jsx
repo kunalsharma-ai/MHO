@@ -8,7 +8,10 @@ import { AccountSettingsCard } from "./AccountSettingsCard.jsx";
 
 const PAGE = "/account-care/index.html";
 
-export default function DeleteAccountSection() {
+// theme: the member area's light / dark mode. The card and the Account Care page follow it; the page no longer keeps a
+// light / dark choice of its own (#115, #117).
+export default function DeleteAccountSection({ theme = "light" }) {
+  const dark = theme === "dark";
   const member = useMember();
   const router = useRouter();
   const [src, setSrc] = React.useState(null);
@@ -38,7 +41,7 @@ export default function DeleteAccountSection() {
     } catch (e) {
       console.log(e);
     }
-    const query = new URLSearchParams({ id: member?._id || "", theme: "light", points: String(points), usd });
+    const query = new URLSearchParams({ id: member?._id || "", theme: dark ? "dark" : "light", follow: "1", points: String(points), usd });
     opening.current = false;
     setSrc((cur) => (cur ? `${PAGE}?${query}` : cur)); // closed with Escape meanwhile: stay closed
   };
@@ -78,6 +81,7 @@ export default function DeleteAccountSection() {
       <div style={{ padding: "6px 0 10px" }}>
         <AccountSettingsCard
           status="active"
+          theme={dark ? "dark" : "light"}
           href="#delete-account"
           onNavigate={(e) => {
             e.preventDefault();
@@ -91,13 +95,13 @@ export default function DeleteAccountSection() {
             role="dialog"
             aria-modal="true"
             aria-label="Account Care"
-            style={{ position: "fixed", inset: 0, zIndex: 1500, background: "#FFFFFF" }}
+            style={{ position: "fixed", inset: 0, zIndex: 1500, background: dark ? "#06141C" : "#FFFFFF", colorScheme: dark ? "dark" : "light" }}
           >
             {!loaded && (
-              <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 14, fontSize: 15, color: "#334155" }}>
-                <span className="mho-care-spin" aria-hidden="true" style={{ width: 34, height: 34, borderRadius: "50%", border: "3px solid #E2E8F0", borderTopColor: "#E8553E", animation: "mhoCareSpin .8s linear infinite" }} />
+              <div role="status" style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", justifyItems: "center", gap: 14, fontSize: 15, color: dark ? "#C9DCE4" : "#334155" }}>
+                <span className="mho-care-spin" aria-hidden="true" style={{ width: 34, height: 34, borderRadius: "50%", border: `3px solid ${dark ? "#1E3A47" : "#E2E8F0"}`, borderTopColor: "#E8553E", animation: "mhoCareSpin .8s linear infinite" }} />
                 Opening Account Care…
-                <button type="button" onClick={close} style={{ marginTop: 4, padding: "8px 18px", borderRadius: 999, border: "1px solid #CBD5E1", background: "#fff", cursor: "pointer", fontSize: 14 }}>Cancel</button>
+                <button type="button" onClick={close} style={{ marginTop: 4, padding: "8px 18px", borderRadius: 999, border: `1px solid ${dark ? "#2C4A57" : "#CBD5E1"}`, background: dark ? "#0D2430" : "#fff", color: dark ? "#EAF6FA" : "#0F172A", cursor: "pointer", fontSize: 14 }}>Cancel</button>
                 <style>{"@keyframes mhoCareSpin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.mho-care-spin{animation:none!important}}"}</style>
               </div>
             )}

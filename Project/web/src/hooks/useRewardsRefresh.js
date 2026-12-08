@@ -17,6 +17,17 @@ export function bumpRewards() {
 }
 export const useRewardsTick = () => useSyncExternalStore(subscribe, () => tick, () => 0);
 
+// The balance the header shows, shared with the embedded profile section packages (window.MHO_HOST.balance and the
+// 'mho:balance' event, Project/sections/*/src/lib/wallet.js), so their wallet shows the same number (#111).
+let shownBalance = null;
+export const currentBalance = () => shownBalance;
+export function publishBalance(points) {
+  const n = Number(points);
+  if (!Number.isFinite(n) || n === shownBalance) return;
+  shownBalance = n;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("mho:balance", { detail: { points: n } }));
+}
+
 // ---- Points live in the server's Reward ledger (backend app/lib/points.js) ---------------------------------------------------------------
 // The server credits every completed survey, every profile section it counts as complete (50 points unless the admin set others) and
 // every verified referral, once each. The browser never sends an amount: it asks the server to sync, then reads the balance.
@@ -53,6 +64,7 @@ export function syncRewards(user) {
     if (!user?._id) return null;
     try {
       const r = await api.post("/api/v1/me/points/sync", {});
+      if (r && r.status !== "error") publishBalance(r.data?.totalPoints);
       return r && r.status !== "error" ? r.data : null;
     } catch (e) {
       return null;
