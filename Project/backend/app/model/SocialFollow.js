@@ -14,6 +14,9 @@ export default mongooseModel(
         points: { type: Number, default: 50 },
         decidedAt: { type: Date },
         decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        // set when the decision is made from MADP (app/admin/socialfollows.js): the MADP admin and their reason
+        decidedByAdmin: { type: String, trim: true, maxlength: 100 },
+        reason: { type: String, trim: true, maxlength: 500 },
     },
     [[{ origin: 1, user: 1, platform: 1 }], [{ origin: 1, status: 1, createdAt: -1 }]],
 );
