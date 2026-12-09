@@ -152,7 +152,70 @@ test("points: an applied adjustment is a credited reward the member sees; a big 
     assert.equal(ok.status, 200);
     assert.equal((await call(`/members/${ids.mina}/ledger`)).body.data.balances.available, 1075);
     assert.deepEqual((await call("/points/holds")).body.data, []);
-    assert.equal((await call("/points/holds", { method: "POST", body: {} })).status, 501);
+    assert.equal((await call("/points/holds", { method: "POST", body: {} })).body.code, "invalid_value");
+});
+
+test("points holds: held points leave the balance, the member sees only the note, release gives them back", async (t) => {
+    if (!up) return t.skip("no MongoDB");
+    const { Reward, Response } = models;
+    const { readPoints } = await import("../app/lib/points.js");
+    const mina = new mongoose.Types.ObjectId(ids.mina);
+    const member = { _id: mina, origin: ORIGIN };
+    const profile = await Reward.collection.findOne({ origin: ORIGIN, user: mina, "reference.source": "Profile" });
+    // a completed survey and the (still Pending) Reward row that credits it, as lib/points.js syncs it
+    const resp = await Response.collection.insertOne({ origin: ORIGIN, user: mina, status: "complete", points: 30, survey: { slug: "held-survey", name: "Held survey" }, isDeleted: false, createdAt: new Date() });
+    await Reward.collection.insertOne({ origin: ORIGIN, user: mina, activity: "Survey: Held survey", reward: 30, reference: { id: resp.insertedId, source: "Response" }, status: "Approved", balance: 1105, isDeleted: false, createdAt: new Date() });
+    assert.equal((await call(`/members/${ids.mina}/ledger`)).body.data.balances.available, 1105);
+    const p0 = await readPoints(member);
+
+    // checks: a reason, and an entry of this member
+    assert.equal((await call("/points/holds", { method: "POST", body: { member: ids.mina, source: "reward", entry: String(profile._id), reason: "x" } })).body.code, "reason_required");
+    assert.equal((await call("/points/holds", { method: "POST", body: { member: ids.ravi, source: "reward", entry: String(profile._id), reason: "speeder check" } })).status, 404);
+
+    const r = await call("/points/holds", { method: "POST", body: { member: ids.mina, source: "reward", entry: String(profile._id), reason: "suspected speeder", memberNote: "Being checked", expectedBy: "2027-01-15" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.data.existing, false);
+    const again = await call("/points/holds", { method: "POST", body: { member: ids.mina, source: "reward", entry: String(profile._id), reason: "suspected speeder" } });
+    assert.deepEqual(again.body.data, { id: r.body.data.id, existing: true });
+    // a survey hold names the response; it holds the Reward row that credits it
+    const s = await call("/points/holds", { method: "POST", body: { member: ids.mina, source: "survey", entry: String(resp.insertedId), reason: "straightlining" } });
+    assert.equal(s.status, 200);
+
+    const list = (await call(`/points/holds?member=${ids.mina}`)).body.data;
+    assert.equal(list.length, 2);
+    const rh = list.find((h) => h.source === "reward");
+    assert.deepEqual([rh.member, rh.entry, rh.reason, rh.memberNote], [ids.mina, String(profile._id), "suspected speeder", "Being checked"]);
+    assert.equal(list.find((h) => h.source === "survey").memberNote, "Being checked by our quality team");
+    assert.deepEqual((await call(`/points/holds?member=${ids.ravi}`)).body.data, []);
+
+    // MADP's ledger: both rows on hold, out of the available balance
+    const led = (await call(`/members/${ids.mina}/ledger`)).body.data;
+    assert.deepEqual([led.balances.available, led.balances.onHold], [1025, 80]);
+    const held = led.entries.filter((e) => e.status === "on_hold");
+    assert.equal(held.length, 2);
+    assert.equal(held.find((e) => e.id === String(profile._id)).note, "Being checked");
+    assert.equal((await call(`/members/${ids.mina}`)).body.data.points.available, 1025);
+    // held points can't be taken away by a deduction
+    assert.equal((await call(`/members/${ids.mina}/points`, { method: "POST", body: { points: -1100, reasonCode: "fraud_reversal", note: "takes held points" } })).status, 409);
+
+    // the member (GET /me/points reads this): held points and notes, never the reason
+    const p1 = await readPoints(member);
+    assert.equal(p1.heldPoints, 80);
+    assert.equal(p1.totalPoints, p0.totalPoints - 80);
+    assert.equal(p1.approvedPoints, p0.approvedPoints - 80);
+    assert.deepEqual(p1.holds.map((h) => h.note).sort(), ["Being checked", "Being checked by our quality team"]);
+    assert.equal(p1.history.find((h) => String(h._id) === String(profile._id)).onHold, true);
+    assert.ok(!JSON.stringify(p1).includes("speeder") && !JSON.stringify(p1).includes("straightlining"));
+
+    // release: back in the balance; a second release finds no open hold
+    const rel = await call(`/points/holds/${r.body.data.id}/release`, { method: "POST" });
+    assert.deepEqual(rel.body.data, { before: { status: "on_hold" }, after: { status: "released" }, member: ids.mina });
+    assert.equal((await call(`/points/holds/${r.body.data.id}/release`, { method: "POST" })).status, 404);
+    await call(`/points/holds/${s.body.data.id}/release`, { method: "POST" });
+    assert.equal((await call(`/members/${ids.mina}/ledger`)).body.data.balances.available, 1105);
+    assert.deepEqual((await call("/points/holds")).body.data, []);
+    const p2 = await readPoints(member);
+    assert.deepEqual([p2.heldPoints, p2.totalPoints], [0, p0.totalPoints]);
 });
 
 test("quality: review list, a logged score change, and referrers whose referrals never take part", async (t) => {
