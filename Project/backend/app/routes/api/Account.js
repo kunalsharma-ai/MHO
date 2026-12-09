@@ -282,7 +282,8 @@ router.post("/login", limits.login, wrap(async (req, res) => {
         eventStream.emitEvent("user-login-failed", { _id: String(user._id) });
         return BAD();
     }
-    if (user.accountStatus === "suspended" || user.memberStatus === "deleted" || user.isActive === false || user.isDeleted === true) {
+    if (user.memberStatus === "deleted") return fail(res, 403, "ACCOUNT_DELETED", "This account does not exist.");
+    if (user.accountStatus === "suspended" || ["suspended", "banned", "closed"].includes(user.memberStatus) || user.isActive === false || user.isDeleted === true) {
         return fail(res, 403, "ACCOUNT_INACTIVE", "This account is not active. Please contact support.");
     }
     if (user.accountStatus !== "active") { user.accountStatus = "active"; await user.save(); } // members who verified before this field existed
