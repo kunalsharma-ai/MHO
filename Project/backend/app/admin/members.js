@@ -6,6 +6,7 @@ import { User, Response, Answers, Option, SupportTicket, Reward as Reward, OTP, 
 import { maskEmail, maskPhone, birthYear, ageYears } from "./mask.js";
 import { AdminError } from "./http.js";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { openHolds, holdOf } from "../lib/pointsHolds.js";
 
 export const PAGE_SIZE = 50;
 export const GENDERS = ["Male", "Female", "Other"];
@@ -174,14 +175,21 @@ async function load(origin, id) {
  */
 const KIND = { Response: "survey", Profile: "profile", Referral: "referral", Adjustment: "adjustment" };
 export async function ledgerEntries(u, origin) {
-    const rows = await Reward.collection.find({ user: u._id, origin, isDeleted: { $ne: true }, status: { $ne: "Rejected" } }).sort({ createdAt: -1 }).limit(2000).toArray();
+    const [rows, held] = await Promise.all([
+        Reward.collection.find({ user: u._id, origin, isDeleted: { $ne: true }, status: { $ne: "Rejected" } }).sort({ createdAt: -1 }).limit(2000).toArray(),
+        openHolds(u._id, origin),
+    ]);
     return rows.map((r) => {
         const points = Number(r.reward) || 0;
-        return {
+        const e = {
             id: String(r._id), source: "reward", type: points < 0 ? "payout" : KIND[r.reference?.source] || "other", name: r.activity || "",
             ref: r.reference?.id ? String(r.reference.id) : "", points, at: r.createdAt || null,
             status: points < 0 ? "spent" : r.status === "Pending" ? "pending" : "cleared",
         };
+        // an admin hold (lib/pointsHolds.js): out of the available balance, with the note the member sees
+        const h = points > 0 && holdOf(held, r);
+        if (h) Object.assign(e, { status: "on_hold", note: h.memberNote || "", clearsAt: h.expectedBy || null, hold: String(h._id) });
+        return e;
     });
 }
 

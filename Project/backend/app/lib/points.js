@@ -15,6 +15,7 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import { profileStatus } from "./profileStatus.js";
 import { creditQuality } from "./qualityCredit.js";
+import { openHolds, holdOf } from "./pointsHolds.js";
 
 export const PROFILE_POINTS = 50;
 export const REFERRAL_POINTS = 100;
@@ -92,28 +93,45 @@ async function syncPointsNow(user) {
 
 const kindOf = (r) => (Number(r.reward) < 0 ? "payout" : ({ Response: "survey", Profile: "profile", Referral: "referral", Social: "social" })[r.reference?.source] || "other");
 
-/** The ledger as the member area shows it, newest first. */
+/**
+ * The ledger as the member area shows it, newest first. A row an admin holds (lib/pointsHolds.js) has onHold, the
+ * member note and the expected date; the internal reason never leaves the server.
+ */
 export async function ledgerFor(user) {
     const Reward = mongoose.model("Reward");
-    const rows = await Reward.find({ user: user._id, isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean();
-    return rows.map((r) => ({
-        _id: r._id, kind: kindOf(r), activity: r.activity, points: Number(r.reward) || 0, status: r.status,
-        source: r.reference?.source || null, reference: r.reference?.id || null, createdAt: r.createdAt,
-    }));
+    const [rows, held] = await Promise.all([
+        Reward.find({ user: user._id, isDeleted: { $ne: true } }).sort({ createdAt: -1 }).lean(),
+        user.origin ? openHolds(user._id, user.origin).catch(() => new Map()) : new Map(),
+    ]);
+    return rows.map((r) => {
+        const h = Number(r.reward) > 0 && holdOf(held, r);
+        return {
+            _id: r._id, kind: kindOf(r), activity: r.activity, points: Number(r.reward) || 0, status: r.status,
+            source: r.reference?.source || null, reference: r.reference?.id || null, createdAt: r.createdAt,
+            ...(h ? { onHold: true, note: h.memberNote || "", expectedBy: h.expectedBy || null } : {}),
+        };
+    });
 }
 
-/** Balance and breakdown. points = everything earned and not rejected, minus payouts. */
+/**
+ * Balance and breakdown. points = everything earned and not rejected, minus payouts. Rows on hold are counted in
+ * heldPoints and left out of the total, approved and pending points until an admin releases them.
+ */
 export function summarize(rows) {
     const live = rows.filter((r) => r.status !== "Rejected");
     const sum = (list) => list.reduce((a, r) => a + r.points, 0);
     const earned = live.filter((r) => r.points > 0);
+    const free = earned.filter((r) => !r.onHold);
     const paidOut = -sum(live.filter((r) => r.points < 0));
     const by = (k) => sum(earned.filter((r) => r.kind === k));
-    const points = sum(earned) - paidOut;
+    const heldPoints = sum(earned.filter((r) => r.onHold));
+    const points = sum(free) - paidOut;
     return {
         totalPoints: points,
-        approvedPoints: sum(earned.filter((r) => r.status === "Approved")) - paidOut,
-        pendingPoints: sum(earned.filter((r) => r.status === "Pending")),
+        approvedPoints: sum(free.filter((r) => r.status === "Approved")) - paidOut,
+        pendingPoints: sum(free.filter((r) => r.status === "Pending")),
+        heldPoints,
+        holds: earned.filter((r) => r.onHold).map((r) => ({ activity: r.activity, points: r.points, note: r.note, expectedBy: r.expectedBy })),
         redeemPoints: paidOut,
         respPoints: by("survey"),
         bySource: { survey: by("survey"), profile: by("profile"), referral: by("referral"), social: by("social"), other: by("other") },

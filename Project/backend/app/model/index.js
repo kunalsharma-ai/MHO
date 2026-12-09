@@ -29,6 +29,7 @@ export { default as Tombstone } from "./Tombstone.js";
 export { default as QuestionVersion } from "./QuestionVersion.js";
 export { default as Audience } from "./Audience.js";
 export { default as PointsAdjustment } from "./PointsAdjustment.js";
+export { default as PointsHold } from "./PointsHold.js";
 export { default as QualityEvent } from "./QualityEvent.js";
 export { default as DataRequest } from "./DataRequest.js";
 export { default as HelpArticle } from "./HelpArticle.js";
