@@ -16,7 +16,10 @@ const TICKET_STATE = { new: "Received", open: "Open", "in-progress": "In progres
 export const ticketState = (s) => TICKET_STATE[String(s || "new").toLowerCase()] || String(s || "Received").replace(/^\w/, (c) => c.toUpperCase());
 
 /** Every message for the member, newest first. */
-export function buildInbox({ d, notes = [], tickets = [] }) {
+/** A help desk ticket's status in the words the inbox uses for panel tickets. */
+const deskStatus = (t) => (t.solved ? "resolved" : t.status_label === "Waiting for you" ? "pending" : "open");
+
+export function buildInbox({ d, notes = [], tickets = [], desk = [] }) {
   const list = [];
   for (const n of notes) {
     if (n.kind === "announcement") {
@@ -36,6 +39,11 @@ export function buildInbox({ d, notes = [], tickets = [] }) {
     const last = (t.updateTimeline || []).map((u) => at(u.updatedAt)).reduce((a, b) => Math.max(a, b), 0);
     const when = Math.max(at(t.updatedAt), at(t.createdAt), last);
     list.push({ key: `t|${t._id}|${t.status || ""}|${when}`, kind: "ticket", title: `${t.ticketNo ? `Ticket ${t.ticketNo}: ` : ""}${t.subject || "Support ticket"}`, body: ticketState(t.status), at: when, href: null, level: /resolved|closed/i.test(t.status || "") ? "done" : "info", ticket: t });
+  }
+  // help desk tickets (MADP automation and our team), opened in place with "Did this solve it?" and replies
+  for (const t of desk) {
+    const when = at(t.updated_at);
+    list.push({ key: `h|${t.ticket_no}|${t.status_label || ""}|${when}`, kind: "ticket", title: `Ticket ${t.ticket_no}: ${t.subject || t.topic || "Support ticket"}`, body: ticketState(deskStatus(t)), at: when, href: null, level: t.solved ? "done" : "info", ticket: { status: deskStatus(t) }, desk: t });
   }
   return list.sort((a, b) => b.at - a.at);
 }

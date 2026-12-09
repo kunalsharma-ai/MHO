@@ -11,6 +11,7 @@ import { PageHead, Vault } from "../parts";
 import { Icon, Empty, Field, Modal, useToast, apiOk, apiMessage, fmtDate, cap } from "../kit";
 import { loadRewardRows, fmtLoi, SOCIAL_POINTS, REFERRAL_POINTS } from "../rewardsData";
 import { sectionArt, pageArt } from "../art";
+import { useHelpdesk } from "./HelpDesk";
 
 const STATUS = { complete: ["Completed", "ok"], approved: ["Approved", "ok"], credited: ["Credited", "ok"], pending: ["Awaiting approval", "warn"], rejected: ["Not approved", "bad"], paid: ["Paid out", "info"], terminate: ["Did not qualify", "bad"], overquota: ["Quota full", "warn"], dropout: ["Not finished", "info"] };
 const PAY_LABEL = { "wire-transfer": "Bank transfer", upi: "UPI", paypal: "PayPal", "amazon-gift-card": "Amazon gift card", "healthcare-report": "Healthcare report" };
@@ -19,15 +20,22 @@ function RequestPayout({ open, onClose, points, worth, method }) {
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState("");
+  // while MADP's help desk is on, the request goes there like every other ticket (Kunal, 9 Dec 2026: one ticket
+  // flow on T2O, MFR and MHO); a payout always needs a person, so MADP hands it to the team's Ticket desk
+  const desk = useHelpdesk();
   const submit = async () => {
     setBusy(true); setErr("");
     try {
-      const resp = await api.put("/api/v1/support", {
+      const pay = method ? PAY_LABEL[method] || method : "not set";
+      const resp = desk ? await api.post("/api/v1/helpdesk/tickets", {
+        category: "Rewards",
+        message: `Reward redemption request: I would like to redeem my reward points. Balance shown in my dashboard: ${points.toLocaleString()} points${worth ? ` (about $${worth})` : ""}. Payment method on file: ${pay}.`,
+      }) : await api.put("/api/v1/support", {
         subject: "Reward redemption request",
         description: `<p>I would like to redeem my reward points.</p><p>Balance shown in my dashboard: ${points.toLocaleString()} points${worth ? ` (about $${worth})` : ""}.</p><p>Payment method on file: ${method ? PAY_LABEL[method] || method : "not set"}.</p>`,
         category: "rewards",
       });
-      if (apiOk(resp)) { toast("Your payout request was sent to the support team as a ticket. You can follow it in Help & Support."); onClose(); }
+      if (apiOk(resp)) { toast(desk ? `Your payout request was sent to the support team${resp.data?.ticket_no ? ` as ticket ${resp.data.ticket_no}` : ""}. You can follow it in Messages and Help & Support.` : "Your payout request was sent to the support team as a ticket. You can follow it in Help & Support."); onClose(); }
       else setErr(apiMessage(resp, "The request could not be sent. Please try again."));
     } catch (e) { setErr("The request could not be sent. Please check your connection and try again."); }
     setBusy(false);

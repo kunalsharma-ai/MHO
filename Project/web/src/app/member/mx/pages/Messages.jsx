@@ -10,6 +10,20 @@ import { useMx, initials } from "../data";
 import { Icon, Empty, useToast, apiOk, apiMessage, fmtDate } from "../kit";
 import { PageHead } from "../parts";
 import { buildInbox, useSeen, ticketState } from "../messages";
+import { DeskTicket, useHelpdesk } from "./HelpDesk";
+
+/** The member's help desk tickets from MADP; empty while the help desk is off. */
+function useDeskTickets() {
+  const on = useHelpdesk();
+  const [list, setList] = React.useState([]);
+  React.useEffect(() => {
+    if (!on) return undefined;
+    let live = true;
+    api.get("/api/v1/helpdesk/tickets").then((r) => live && apiOk(r) && setList(r.data?.tickets || [])).catch(() => {});
+    return () => { live = false; };
+  }, [on]);
+  return list;
+}
 
 const KINDS = {
   survey: ["New survey", "surveys", "k-survey"],
@@ -118,7 +132,7 @@ function Reader({ msg, onBack }) {
       {msg.kind === "notification" && (
         <div className="mx-rbody">{msg.href ? <Link className="mx-btn" href={msg.href}>Take me there <Icon name="arrow" size={16} /></Link> : <p className="mx-muted">Nothing to do here. This is for your information.</p>}</div>
       )}
-      {msg.kind === "ticket" && <Thread msg={msg} />}
+      {msg.kind === "ticket" && (msg.desk ? <DeskTicket no={msg.desk.ticket_no} onBack={onBack} /> : <Thread msg={msg} />)}
     </article>
   );
 }
@@ -129,7 +143,8 @@ export default function Messages() {
   const [filter, setFilter] = React.useState("all");
   const [q, setQ] = React.useState("");
   const [openKey, setOpenKey] = React.useState(null);
-  const inbox = React.useMemo(() => buildInbox({ d, notes, tickets: tickets.list }), [d, notes, tickets.list]);
+  const desk = useDeskTickets();
+  const inbox = React.useMemo(() => buildInbox({ d, notes, tickets: tickets.list, desk }), [d, notes, tickets.list, desk]);
   const unread = inbox.filter((m) => !seen.has(m.key));
   const shown = inbox.filter((m) => (filter === "all" || (filter === "unread" ? !seen.has(m.key) : m.kind === filter)) && (!q.trim() || `${m.title} ${m.body}`.toLowerCase().includes(q.trim().toLowerCase())));
   const open = inbox.find((m) => m.key === openKey) || null;
@@ -140,7 +155,7 @@ export default function Messages() {
   return (
     <>
       <PageHead icon="inbox" title="Messages" art={pageArt(panel, "messages")} lead="Everything we send you in one place: notifications, new surveys, notices from the MHO team and your support tickets with every reply."
-        facts={[["Unread", unread.length], ["New surveys", count("survey")], ["Open tickets", tickets.list.filter((x) => !/resolved|closed/i.test(x.status || "")).length]]} />
+        facts={[["Unread", unread.length], ["New surveys", count("survey")], ["Open tickets", tickets.list.filter((x) => !/resolved|closed/i.test(x.status || "")).length + desk.filter((x) => !x.solved).length]]} />
       <section className={`mx-inbox${open ? " reading" : ""}`} aria-label="Messages">
         <div className="mx-ilist">
           <div className="mx-itools">
