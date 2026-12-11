@@ -81,6 +81,11 @@ router.post("/consent", limits.consent, wrap(async (req, res) => {
     });
     // keep the old member-area check (terms list not empty) satisfied for screens not yet moved to /me/journey
     await User.updateOne({ _id: req.user._id }, { $addToSet: { terms: segment.termsVersion } });
+    // The optional "marketing" approval is the member's marketing e-mail opt-in: save it on the member as well, so
+    // MADP's changes feed (User.marketingOptIn) sees it. Only a tick is recorded here: the consent page starts
+    // unticked, so an unticked box must not undo a sign-up opt-in. Teens never opt in.
+    if (approvals.marketing === true && !String(req.user.category || "").toLowerCase().includes("minor"))
+        await User.collection.updateOne({ _id: req.user._id }, { $set: { marketingOptIn: true, updatedAt: new Date() } });
     await sendSegmentMail(req.user, "consent-signed", {
         consent: { version: segment.termsVersion, signedAt: record.acceptedAt.toISOString(), optionalCount: OPTIONAL_APPROVALS.filter((k) => approvals[k]).length },
     });

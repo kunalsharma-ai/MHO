@@ -345,6 +345,18 @@ test("consent: required approvals must be explicitly true; version must be curre
     assert.equal(rec.termsVersion, "PT-2026.10");
     assert.ok(rec.acceptedAt instanceof Date);
     assert.equal(rec.ipHash.length, 16);
+    // the optional marketing tick is the member's marketing e-mail opt-in, which MADP reads from User.marketingOptIn
+    const member = await db.collection("User").findOne({ _id: rec.user });
+    assert.equal(member.marketingOptIn, true);
+});
+
+test("consent: signing without the marketing tick keeps a sign-up opt-in", async () => {
+    const { p, token } = await activeMember({ segment: "caregiver" });
+    await db.collection("User").updateOne({ mail: p.email }, { $set: { marketingOptIn: true } });
+    const ok = await sign(token, "caregiver");
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.data.approvals.marketing, false);
+    assert.equal((await db.collection("User").findOne({ mail: p.email })).marketingOptIn, true);
 });
 
 test("consent: a returning member with valid consent goes straight to the dashboard; a version bump asks again", async () => {
