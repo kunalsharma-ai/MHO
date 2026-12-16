@@ -54,6 +54,7 @@ export const API = {
   me: env('ME_URL', '/api/v1/me'), // POST { questions: [...] } → the person's current answers (needs the login token)
   meAnswer: env('ME_ANSWER_URL', '/api/v1/me/answer'), // PATCH { '<question>': value } → saves answers (needs the login token)
   country: env('COUNTRY_URL', '/api/v1/get-country'), // GET → { country: 'IN', ... } the visitor's country from the IP address (same call web-1 makes)
+  siteVideos: env('SITE_VIDEOS_URL', '/api/v1/content/site-videos').replace(/^off$/i, ''), // GET → page videos set in MADP (data/siteVideos.js); "off" = built-in only
   testimonial: env('TESTIMONIAL_URL', '/api/v1/testimonial'), // PUT { rate, message } (logged-in member) · GET approved reviews
   // JSON feed of real, consented, recent reward redemptions (see README → "Reward activity feed").
   rewardFeed: env('REWARD_FEED_URL', ''),

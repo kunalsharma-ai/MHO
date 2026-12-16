@@ -22,7 +22,18 @@
 //
 // Today only one MyHealthOpinions video is published (the panel film linked from the Frequent Research site),
 // so every page plays it until page-specific videos are uploaded.
+//
+// MADP can change any page's video, and the channel link, without a new build: see data/siteVideos.js. A page MADP
+// has no link for keeps the `url` below. MADP names an entry by its path here, "/" for DEFAULT_VIDEO (home and pages
+// without their own entry) and "legal" for LEGAL_VIDEO.
+import { API } from '../config/site.js';
+import { siteChannel, useSiteVideos, withSiteVideo } from './siteVideos.js';
+
 export const CHANNEL_URL = 'https://www.youtube.com/@MyHealthOpinions';
+/** The channel link: MADP's when it set one, else CHANNEL_URL. */
+export const channelUrl = () => siteChannel(CHANNEL_URL);
+/** Call in components that show a page video, so they re-render once MADP's list arrives. */
+export const usePageVideos = () => useSiteVideos(API.siteVideos);
 const PANEL_FILM = 'https://youtu.be/dYAhbVpQsXw';
 
 export const PAGE_VIDEOS = {
@@ -144,8 +155,18 @@ export const LEGAL_VIDEO = {
 
 const LEGAL = ['/privacy', '/gdpr', '/cookies', '/terms', '/profiling', '/sitemap'];
 
-export const videoFor = (path) =>
-  PAGE_VIDEOS[path] || (String(path).startsWith('/blog/') ? PAGE_VIDEOS['/blog'] : LEGAL.includes(path) ? LEGAL_VIDEO : DEFAULT_VIDEO);
+/** Which entry a path uses, and the name MADP gives that entry. */
+function slotFor(path) {
+  if (PAGE_VIDEOS[path]) return [PAGE_VIDEOS[path], path];
+  if (String(path).startsWith('/blog/')) return [PAGE_VIDEOS['/blog'], '/blog'];
+  return LEGAL.includes(path) ? [LEGAL_VIDEO, 'legal'] : [DEFAULT_VIDEO, '/'];
+}
+
+/** The video for a path (with MADP's link for that entry applied, if it has one). */
+export const videoFor = (path) => {
+  const [v, slot] = slotFor(path);
+  return withSiteVideo(v, slot, (e, o) => ({ ...e, url: `https://youtu.be/${o.id}${o.start ? `?t=${o.start}` : ''}` }));
+};
 
 /** "https://youtu.be/ID?t=30" → { id, start } (null if it is not a YouTube link). */
 export function parseYouTube(url) {
