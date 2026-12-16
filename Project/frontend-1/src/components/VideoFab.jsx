@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter, Link } from '../router.jsx';
 import Icon from './Icon.jsx';
-import { CHANNEL_URL, parseYouTube, videoFor } from '../data/pageVideos.js';
+import { channelUrl, parseYouTube, usePageVideos, videoFor } from '../data/pageVideos.js';
 import { sfx } from '../utils/helpers.js';
 import { isOff, turnOff, visit } from '../utils/dismissed.js';
 import { openRateExperience } from './RateExperience.jsx';
@@ -86,7 +86,7 @@ function Copy({ v, onClose }) {
         ) : cta?.to?.startsWith('http') ? null : cta?.to ? (
           <Link to={cta.to} className="vx-btn vx-btn-main" onClick={onClose}>{cta.label}<Icon name="arrow" size={16} /></Link>
         ) : null}
-        <a href={CHANNEL_URL} target="_blank" rel="noopener noreferrer" className="vx-btn vx-btn-yt"><Icon name="youtube" size={18} />Subscribe</a>
+        <a href={channelUrl()} target="_blank" rel="noopener noreferrer" className="vx-btn vx-btn-yt"><Icon name="youtube" size={18} />Subscribe</a>
       </div>
     </div>
   );
@@ -218,6 +218,7 @@ const DECOR = {
 
 export default function VideoFab() {
   const { path } = useRouter();
+  usePageVideos();
   const v = videoFor(path);
   const [open, setOpen] = useState(false);
   const closeRef = useRef(null);

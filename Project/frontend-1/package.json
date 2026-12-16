@@ -14,6 +14,7 @@
     "build:server": "vite build --ssr src/entry-server.jsx --outDir dist-ssr",
     "prerender": "node scripts/prerender.mjs",
     "preview": "vite preview",
+    "test": "node --test tests/*.test.mjs",
     "build:preview-html": "npm run chat-kb && vite build --mode singlefile",
     "check:seo": "node scripts/check-seo.mjs",
     "chat-kb": "node scripts/chat-kb.mjs",

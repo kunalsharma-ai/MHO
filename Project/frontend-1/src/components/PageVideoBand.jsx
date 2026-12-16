@@ -7,18 +7,19 @@ import { useRouter } from '../router.jsx';
 import Icon from './Icon.jsx';
 import VideoStage from './VideoStages.jsx';
 import '../styles/vstage.css';
-import { CHANNEL_URL, parseYouTube, videoFor, openPageVideo } from '../data/pageVideos.js';
+import { channelUrl, parseYouTube, usePageVideos, videoFor, openPageVideo } from '../data/pageVideos.js';
 
 const HIDE = ['/login', '/create-password', '/reset-password', '/complete-profile'];
 
 export default function PageVideoBand() {
   const { path } = useRouter();
   const [copied, setCopied] = useState(false);
+  usePageVideos();
   if (HIDE.includes(path) || path.startsWith('/auth')) return null;
   const v = videoFor(path);
   const yt = parseYouTube(v.url);
-  const watchUrl = yt ? `https://www.youtube.com/watch?v=${yt.id}` : CHANNEL_URL;
-  const subUrl = `${CHANNEL_URL}?sub_confirmation=1`;
+  const watchUrl = yt ? `https://www.youtube.com/watch?v=${yt.id}` : channelUrl();
+  const subUrl = `${channelUrl()}?sub_confirmation=1`;
 
   const share = async () => {
     const data = { title: `${v.title} ${v.em} | MyHealthOpinions`, url: watchUrl };
@@ -53,7 +54,7 @@ export default function PageVideoBand() {
           </div>
           <div className="vb-acts" role="group" aria-label="Support us on YouTube">
             <a className="vb-act vb-like" href={watchUrl} target="_blank" rel="noopener noreferrer"><Icon name="thumb" size={16} /><b>Like</b><small>on YouTube</small></a>
-            <a className="vb-act vb-follow" href={CHANNEL_URL} target="_blank" rel="noopener noreferrer"><Icon name="bell" size={16} /><b>Follow</b><small>tap the bell</small></a>
+            <a className="vb-act vb-follow" href={channelUrl()} target="_blank" rel="noopener noreferrer"><Icon name="bell" size={16} /><b>Follow</b><small>tap the bell</small></a>
             <button type="button" className="vb-act vb-share" onClick={share}><Icon name="share" size={16} /><b>{copied ? 'Link copied' : 'Share'}</b><small>with a friend</small></button>
           </div>
         </div>
