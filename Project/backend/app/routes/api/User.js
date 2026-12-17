@@ -33,6 +33,7 @@ import { lockedFor, fail, clear, norm } from "../../../utils/throttle.js";
 import { createCaptcha, requireCaptcha } from "../../../utils/captcha.js";
 import { limit } from "../../../utils/security.js";
 import { User as UserModel, Tombstone } from "../../model/index.js";
+import { takenBy } from "../../../utils/signupGuard.js";
 import appsRouter from "./Apps.js";
 import { selfOrAdmin } from "../../../utils/access.js";
 
@@ -127,10 +128,11 @@ router
     // every answer: { status, message, data: [<number of accounts with this email on this site>] }. Rate limited.
     .post("/check", limit(30, 10), expressRoute(
         async req => {
+            // in use means by any account in any brand, however typed (+tags, Gmail dots): utils/signupGuard.js
             const mail = typeof req.body?.mail === "string" ? req.body.mail.trim().toLowerCase() : "";
             if (!mail || mail.length > 254) return { message: "", data: [0] };
-            const count = await UserModel.countDocuments({ mail, origin: req.origin });
-            return { message: "", data: [count] };
+            const t = await takenBy(UserModel.collection, { mail });
+            return { message: "", data: [t.mail ? 1 : 0] };
         },
         userController
     ))

@@ -24,6 +24,7 @@ import { getSettings as qualitySettings } from "../../utils/qualitySettings.js";
 import { fillFromAccount } from "../../lib/accountAnswers.js";
 import { nameAnswers, syncNameFromProfile, NameChangeError, NAME_KEY } from "../../lib/accountName.js";
 import { socialAnswersError } from "../../lib/socialLinks.js";
+import { joinProblem, takenBy, phoneKey } from "../../../utils/signupGuard.js";
 Date.prototype.resetTime = function (type = "start") {
     if (type === "end") {
         this.setHours(23);
@@ -243,6 +244,10 @@ router
     .patch(expressRoute(
         async req => {
             let [message, data] = ["", await userController.read(req.user._id)];
+            // say straight away when the new address can't be used (taken in any brand, or a temporary inbox)
+            const { User: UserModel } = await import("../../model/index.js");
+            const problem = await joinProblem(UserModel.collection, { mail: req.body?.email, exceptId: String(req.user._id) });
+            if (problem) throw new Error(problem.code === "email_in_use" ? "This e-mail address is already used by another account." : problem.message);
             let otp = await otpController.generate(
                 data._id,
                 "email",
@@ -532,7 +537,7 @@ router.patch("/details", async (req, res) => {
     try {
         const { User } = await import("../../model/index.js");
         const { parsePhoneNumberFromString } = await import("libphonenumber-js");
-        const me = await User.findById(req.user._id).select("name phone selfEdits").lean();
+        const me = await User.findById(req.user._id).select("name phone selfEdits category").lean();
         if (!me) return fail(404, "Account not found.");
         const b = req.body || {};
         const set = {};
@@ -560,7 +565,12 @@ router.patch("/details", async (req, res) => {
             if (!p || !p.isValid()) return fail(422, "This mobile number is not valid. Please check the country code and the number.");
             const e164 = p.format("E.164");
             if (e164.replace(/^\+/, "") === String(me.phone || "").replace(/^\+/, "")) return fail(422, "That is already your mobile number.");
+            // one person, one account: not a number another account holds, in this brand or another, however it was
+            // saved (a Teen's optional phone is often a parent's, so it is not compared)
+            if (!/minor|teen/i.test(String(me.category || "")) && (await takenBy(User.collection, { phone: e164, exceptId: me._id })).phone)
+                return fail(409, "This mobile number is already registered with another account. Your one-time change has not been used.");
             set.phone = e164;
+            set.phoneKey = phoneKey(e164);
             set["isVerified.phone"] = "unverified";
             set["selfEdits.phone"] = new Date();
         }
