@@ -8,6 +8,10 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
+// one person, one account (Dec 2026): every test sign-up needs its own mobile number
+let phoneN = 0;
+const PHONE_BASE = 9000000000 + Math.floor(Math.random() * 80000000);
+const uniquePhone = () => `+91 ${PHONE_BASE + phoneN++}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 4000 + Math.floor(Math.random() * 900) + 50;
@@ -37,7 +41,7 @@ let n = 0;
 const email = (tag) => `${tag}.${Date.now()}.${n++}@example.com`;
 const PASSWORD = "Sunrise-Clinic-42";
 async function member(over = {}) {
-    const p = { firstName: "Asha", dob: "1990-04-12", email: email("asha"), phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over };
+    const p = { firstName: "Asha", dob: "1990-04-12", email: email("asha"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over };
     const r = await call("POST", "/account/register", { ...p, captcha: await captcha() });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const mail = (await outbox(p.email)).find((m) => m.template === "respondent");
@@ -83,7 +87,7 @@ after(async () => {
 test("#42 sign-up says so when the confirmation email could not be sent, and the account is kept", async () => {
     await call("POST", "/account/__test/mail-failure", { on: true });
     try {
-        const p = { firstName: "Ravi", dob: "1985-01-20", email: email("nomail"), phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true };
+        const p = { firstName: "Ravi", dob: "1985-01-20", email: email("nomail"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true };
         const r = await call("POST", "/account/register", { ...p, captcha: await captcha() });
         // an error answer with its own code, not a success with a mailSent flag; data stays an array
         assert.equal(r.status, 502, JSON.stringify(r.body));
@@ -96,14 +100,14 @@ test("#42 sign-up says so when the confirmation email could not be sent, and the
         await call("POST", "/account/__test/mail-failure", { on: false });
     }
     const okMail = email("mail");
-    const ok = await call("POST", "/account/register", { firstName: "Ravi", dob: "1985-01-20", email: okMail, phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true, captcha: await captcha() });
+    const ok = await call("POST", "/account/register", { firstName: "Ravi", dob: "1985-01-20", email: okMail, phone: uniquePhone(), phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true, captcha: await captcha() });
     assert.equal(ok.status, 200);
     assert.deepEqual(ok.body, { status: "success", message: ok.body.message, data: [] }, "only status, message, data: []");
 });
 
 // resend and forgot-password said "we've sent an email" even when the mail could not go out
 test("resend and forgot-password answer 502 when the mail could not go out", async () => {
-    const p = { firstName: "Meera", dob: "1990-03-02", email: email("later"), phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true };
+    const p = { firstName: "Meera", dob: "1990-03-02", email: email("later"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true };
     assert.equal((await call("POST", "/account/register", { ...p, captcha: await captcha() })).status, 200);
     await call("POST", "/account/__test/mail-failure", { on: true });
     try {

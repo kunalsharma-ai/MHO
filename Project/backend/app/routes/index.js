@@ -28,6 +28,7 @@ import { securityHeaders, sanitizeInput } from "../../utils/security.js";
 
 import meRouter from "./api/Me.js";
 import changeEmail from "./api/changeEmail.js"
+import emailValidatorRouter from "./api/EmailValidator.js";
 import contentRouter from "./api/Content.js";
 import accountRouter from "./api/Account.js";
 import meJourneyRouter from "./api/MeJourney.js";
@@ -45,6 +46,8 @@ router
     .use("/api/v1", bindRequest, sanitizeInput)
     // .use("/api/v1/llm", llmRouter)
     // the visitor's country for pre-filling forms when /api/v1/get-country (security service) is not reachable
+    // "can this e-mail be used to join?" for the sign-up and change-of-e-mail forms (temporary inbox, mail server)
+    .use("/api/v1/validator", emailValidatorRouter)
     .use("/api/v1/geo", geoRouter)
     // the website's Live help chat and Contact form: a ticket plus a mail to the support team (#100)
     .use("/api/v1", enquiryRouter)

@@ -11,6 +11,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
+// one person, one account (Dec 2026): every test sign-up needs its own mobile number
+let phoneN = 0;
+const PHONE_BASE = 9000000000 + Math.floor(Math.random() * 80000000);
+const uniquePhone = () => `+91 ${PHONE_BASE + phoneN++}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3000 + Math.floor(Math.random() * 900) + 50;
@@ -47,7 +51,7 @@ const person = (over = {}) => ({
     firstName: "Asha",
     dob: "1990-04-12",
     email: email("asha"),
-    phone: "+91 98765 43210",
+    phone: uniquePhone(),
     phoneCountry: "IN",
     country: "IN",
     state: "DL",

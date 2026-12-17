@@ -31,6 +31,7 @@ import { segmentOf, SEGMENTS } from "../../lib/segments.js";
 import { journeyFor } from "../../lib/journey.js";
 import { world, statesOf, stateOf, postalPattern } from "../../lib/world.js";
 import { signupRefusal } from "../../admin/audiences.js";
+import { joinProblem, MESSAGES as ONE_ACCOUNT } from "../../../utils/signupGuard.js";
 
 const router = express.Router();
 
@@ -130,6 +131,13 @@ router.post("/register", limits.register, wrap(async (req, res) => {
 
     const existing = await User.findOne({ mail: v.email, origin: req.origin });
     if (existing) return alreadyRegistered(req, res, existing, v.email);
+    // one person, one account in every brand: the same e-mail typed another way (+tag, Gmail dots) or held on T2O or
+    // MFR, the same mobile (a Teen's own phone is optional and often a parent's, so it is not compared), and no
+    // temporary inbox (utils/signupGuard.js)
+    const problem = await joinProblem(User.collection, { mail: v.email, phone: teen ? null : v.phone });
+    if (problem?.code === "email_disposable") return fail(res, 422, "INVALID", "Please check the highlighted fields.", { errors: { email: ONE_ACCOUNT.disposable } });
+    if (problem?.code === "email_in_use") return fail(res, 409, "EMAIL_TAKEN", ONE_ACCOUNT.mail, { errors: { email: ONE_ACCOUNT.mail } });
+    if (problem?.code === "phone_in_use") return fail(res, 409, "PHONE_TAKEN", ONE_ACCOUNT.phone, { errors: { phone: ONE_ACCOUNT.phone } });
 
     const user = new User({
         category,

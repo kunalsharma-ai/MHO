@@ -14,6 +14,10 @@ import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+// one person, one account (Dec 2026): every test sign-up needs its own mobile number
+let phoneN = 0;
+const PHONE_BASE = 9000000000 + Math.floor(Math.random() * 80000000);
+const uniquePhone = () => `+91 ${PHONE_BASE + phoneN++}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const API_DIR = process.env.API_DIR || path.resolve(here, "..");
@@ -75,7 +79,7 @@ async function member({ verified = true, active = true, origin = MHO } = {}) {
     return { id: String(insertedId), mail };
 }
 const signUp = (over = {}) => ({
-    firstName: "Ravi", dob: "1990-05-05", email: `signup.${Date.now()}.${n++}@example.com`, phone: "+91 98765 43210",
+    firstName: "Ravi", dob: "1990-05-05", email: `signup.${Date.now()}.${n++}@example.com`, phone: uniquePhone(),
     phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over,
 });
 // Sends `count` requests from one network and returns the last answer.

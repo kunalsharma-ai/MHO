@@ -12,6 +12,10 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
+// one person, one account (Dec 2026): every test sign-up needs its own mobile number
+let phoneN = 0;
+const PHONE_BASE = 9000000000 + Math.floor(Math.random() * 80000000);
+const uniquePhone = () => `+91 ${PHONE_BASE + phoneN++}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 4000 + Math.floor(Math.random() * 900) + 50;
@@ -41,7 +45,7 @@ let n = 0;
 const email = (tag) => `${tag}.${Date.now()}.${n++}@example.com`;
 const PASSWORD = "Sunrise-Clinic-42";
 async function member(over = {}) {
-    const p = { firstName: "Asha", dob: "1990-04-12", email: email("asha"), phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over };
+    const p = { firstName: "Asha", dob: "1990-04-12", email: email("asha"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over };
     const r = await call("POST", "/account/register", { ...p, captcha: await captcha() });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const mail = (await outbox(p.email)).find((m) => m.template === "respondent");

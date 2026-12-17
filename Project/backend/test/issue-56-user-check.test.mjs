@@ -8,6 +8,10 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
+// one person, one account (Dec 2026): every test sign-up needs its own mobile number
+let phoneN = 0;
+const PHONE_BASE = 9000000000 + Math.floor(Math.random() * 80000000);
+const uniquePhone = () => `+91 ${PHONE_BASE + phoneN++}`;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 4000 + Math.floor(Math.random() * 900) + 50;
@@ -37,7 +41,7 @@ let n = 0;
 const email = (tag) => `${tag}.${Date.now()}.${n++}@example.com`;
 const PASSWORD = "Sunrise-Clinic-42";
 async function member(over = {}) {
-    const p = { firstName: "Asha", dob: "1990-04-12", email: email("asha"), phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over };
+    const p = { firstName: "Asha", dob: "1990-04-12", email: email("asha"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", state: "DL", city: "New Delhi", postalCode: "110001", segment: "patient", ...over };
     const r = await call("POST", "/account/register", { ...p, captcha: await captcha() });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const mail = (await outbox(p.email)).find((m) => m.template === "respondent");
@@ -83,7 +87,7 @@ test("#56 POST /user/check answers { status, message, data: [count] } instead of
     assert.equal(fresh.status, 200, JSON.stringify(fresh.body));
     assert.deepEqual(fresh.body, { status: "success", message: "", data: [0] });
 
-    const p = { firstName: "Kiran", dob: "1988-06-01", email: email("kiran"), phone: "+91 98765 43210", phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true };
+    const p = { firstName: "Kiran", dob: "1988-06-01", email: email("kiran"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true };
     assert.equal((await call("POST", "/account/register", { ...p, captcha: await captcha() })).status, 200);
     const taken = await call("POST", "/user/check", { mail: `  ${p.email.toUpperCase()} ` });
     assert.equal(taken.status, 200, JSON.stringify(taken.body));
@@ -106,7 +110,7 @@ test("#56 POST /user/check with no or a bad email answers data: [0], never an er
 // again, PATCH /api/v1/user sets the password. The sign-up form's Human check comes from /api/v1/account/captcha.
 const oldSignup = (over = {}) => ({
     category: "patient", name: { first: "Neha", last: "Rao" }, gender: "Female", dob: "1991-02-03", mail: email("old"),
-    phone: "919876543210", timezone: "Asia/Kolkata", address: [{ tag: "home", country: "in" }], marketingOptIn: false, ...over,
+    phone: uniquePhone().replace(/\D/g, ""), timezone: "Asia/Kolkata", address: [{ tag: "home", country: "in" }], marketingOptIn: false, ...over,
 });
 test("old sign-up: PUT /user creates the account and answers { status, message, data: [] }", async () => {
     const body = oldSignup();
@@ -125,7 +129,10 @@ test("old sign-up: PUT /user creates the account and answers { status, message, 
     for (let i = 0; i < 100 && !(await db.collection("User").indexes()).some((x) => x.unique && x.key.mail && x.key.origin); i++) await new Promise((r) => setTimeout(r, 100));
     const again = await call("PUT", "/user", { ...body, captcha: await captcha() });
     assert.equal(again.body.status, "error");
-    assert.match(again.body.message, /duplicate/i);
+    // one person, one account (Dec 2026): a plain "already registered" message, also for a +tag of the same address
+    assert.match(again.body.message, /already registered/i);
+    const tagged = await call("PUT", "/user", { ...body, mail: body.mail.replace("@", "+2@"), phone: uniquePhone().replace(/\D/g, ""), captcha: await captcha() });
+    assert.match(tagged.body.message, /already registered/i);
 
     // a wrong or missing human check is refused
     const bad = await call("PUT", "/user", { ...oldSignup(), captcha: { id: (await captcha()).id, answer: "nope" } });
@@ -150,4 +157,37 @@ test("old sign-up: PUT /user creates the account and answers { status, message, 
     assert.equal(pw.body.status, "success", JSON.stringify(pw.body));
     const l = await call("POST", "/account/login", { email: body.mail, password: PASSWORD, captcha: await captcha() });
     assert.equal(l.status, 200, JSON.stringify(l.body));
+});
+
+// ---- one person, one account (Dec 2026) ------------------------------------------------------------------------------
+// Both sign-up routes, the form's check and the one-time mobile change refuse an e-mail or mobile that any account in
+// any brand already holds (+tags, Gmail dots, trunk 0 included) and temporary inboxes (utils/signupGuard.js).
+test("one account: a second sign-up with the same e-mail or mobile is refused, in this brand or another", async () => {
+    const base = { isActive: true, isDeleted: false, category: "b2c", dob: new Date("1990-01-01"), name: { first: "X" } };
+    // a T2O member saved before the keys existed: phone with the trunk 0, no "+"
+    await db.collection("User").insertOne({ ...base, origin: "www.turn2opinion.com", mail: "mina.k@gmail.com", phone: "940763077972" });
+    const reg = async (over) => (await call("POST", "/account/register", { firstName: "Asha", dob: "1990-04-12", email: email("one"), phone: uniquePhone(), phoneCountry: "IN", country: "IN", segment: "patient", addressLater: true, ...over, captcha: await captcha() })).body;
+    const t = await reg({ email: "mina.k+mho@gmail.com" });
+    assert.deepEqual([t.code, t.errors?.email], ["EMAIL_TAKEN", t.message]);
+    assert.match(t.message, /already registered/);
+    const p = await reg({ phone: "+94 76 307 7972", phoneCountry: "LK" });
+    assert.equal(p.code, "PHONE_TAKEN", JSON.stringify(p));
+    const d = await reg({ email: "x@yopmail.com" });
+    assert.match(d.errors?.email || "", /Temporary or disposable/);
+    // the old sign-up (PUT /user) too
+    const old = await call("PUT", "/user", { ...oldSignup({ mail: "MINA.K+old@gmail.com" }), captcha: await captcha() });
+    assert.match(old.body.message, /already registered/);
+    assert.equal(await db.collection("User").countDocuments({ mail: /mina|yopmail/ }), 1, "no second account");
+    // the form's check and the e-mail check
+    assert.deepEqual((await call("POST", "/user/check", { mail: "mina.k+x@gmail.com" })).body.data, [1]);
+    const v = await call("POST", "/validator/email", { email: "a@mailinator.com" });
+    assert.deepEqual([v.status, v.body.valid, v.body.reason], [200, false, "disposable"]);
+});
+
+test("one account: the one-time mobile change can't take another account's number and is not used up", async () => {
+    const m = await member();
+    const taken = await call("PATCH", "/me/details", { phone: "+94 0763077972" }, m.token);
+    assert.equal(taken.status, 409, JSON.stringify(taken.body));
+    const ok = await call("PATCH", "/me/details", { phone: uniquePhone() }, m.token);
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
 });
