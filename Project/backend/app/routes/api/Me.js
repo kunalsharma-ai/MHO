@@ -1,4 +1,5 @@
 import express from "express";
+import * as partnerSurveys from "../../admin/partnerSurveys.js";
 import { requireAdmin } from "../../../utils/access.js";
 import {
     Survey as surveyController,
@@ -412,6 +413,9 @@ router
     .put(expressRoute(
         async req => {
             let message = "";
+            // a partner survey sent by MADP (its own personal link per member, no Survey record)
+            if (partnerSurveys.isPartnerSlug(req.body?.slug))
+                return { message, data: { ...(await partnerSurveys.start(req.origin, req.user._id, req.body.slug)), userInfo: req.user } };
             surveyController.request = req;
             let data = await surveyController.openBySlug(req.body.slug)
             if (!data) throw new Error("Invalid Request");

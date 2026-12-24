@@ -46,3 +46,4 @@ export { default as Social } from "./Social.js";
 export { default as SocialFollow } from "./SocialFollow.js";
 export { default as Testimonial } from "./Testimonial.js";
 export { default as MemberMerge } from "./MemberMerge.js";
+export { default as PartnerSurvey } from "./PartnerSurvey.js";

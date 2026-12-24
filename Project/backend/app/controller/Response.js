@@ -91,7 +91,7 @@ class Response extends CrudController {
         filters.user = this.request.user._id;
         filters.survey = data.survey;
         let resp = Mutate(await super.list(filters));
-        if (resp.length === 0 || (resp.length === 1 && resp[0]["status"] === "dropout")) {
+        if (resp.length === 0 || (resp.length === 1 && ["dropout", "invited"].includes(resp[0]["status"]))) {
             let response = await responseModel.updateOne(filters, {
                 $set: { ...data, ...this.commonFilters }
             }, { upsert: true })
@@ -139,8 +139,10 @@ class Response extends CrudController {
         return surveys
     }
     async mySurveyCounts() {
+        // an invitation is still a new survey: only the ones the member took are left out
         let temp = Mutate(await responseModel.find({
             user: this.request.user._id,
+            status: { $ne: "invited" },
             ...this.commonFilters
         }, { "slug": "$survey.slug" })).map(r => r.slug)
         let surveys = Mutate(await surveyModel.aggregate([
