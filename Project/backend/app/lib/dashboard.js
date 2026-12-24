@@ -4,6 +4,7 @@ import { journeyFor, latestConsent } from "./journey.js";
 import { profileStatus, highlightsFor } from "./profileStatus.js";
 import { refId } from "./points.js";
 import { categoryCondition } from "./segmentMatch.js";
+import { openCards } from "../admin/partnerSurveys.js";
 
 const norm = (v) => String(v ?? "").trim().toLowerCase();
 // same rule as new-module/Survey.js applyEligibility: every filter question must match one of the member's answers
@@ -54,24 +55,37 @@ export async function surveysFor(user, profile = null) {
     const Response = mongoose.model("Response");
     const Answer = mongoose.model("Answer");
     const now = new Date();
-    const [surveys, responses] = await Promise.all([
+    const [surveys, responses, cards] = await Promise.all([
         // every spelling of the member's segment: surveys made on the admin site can say "caregiver" for a "care giver"
         // member, and an exact match left Available empty for the whole segment
         Survey.find({ category: await categoryCondition(Survey, user.origin, user.category), origin: user.origin, isActive: { $ne: false }, isDeleted: { $ne: true } })
             .select("slug name summary icon points loi status active filters source link createdAt").lean(),
         Response.find({ user: user._id, isDeleted: { $ne: true } }).select("survey status timeline points updatedAt createdAt").sort({ updatedAt: -1 }).lean(),
+        // partner surveys sent by MADP, with the member's own link (admin/partnerSurveys.js)
+        openCards(user.origin, user._id, now),
     ]);
     const research = surveys.filter((s) => !NOT_RESEARCH.has(s.slug));
     const bySlug = Object.fromEntries(research.map((s) => [s.slug, s]));
     const filterQs = [...new Set(research.flatMap((s) => Object.keys(s.filters || {})))];
     const answerRows = filterQs.length ? await Answer.find({ user: String(user._id), question: { $in: filterQs } }).select("+answer question").lean() : [];
     const answers = Object.fromEntries(answerRows.map((r) => [r.question, [].concat(r.answer ?? [])]));
-    const taken = new Set(responses.map((r) => r.survey?.slug));
+    // an invitation is not a participation yet: the survey stays Available until the member starts it
+    const taking = responses.filter((r) => norm(r.status) !== "invited");
+    const taken = new Set(taking.map((r) => r.survey?.slug));
     const open = (s) => norm(s.status) === "active" && (!s.active?.from || new Date(s.active.from) <= now) && (!s.active?.to || new Date(s.active.to) >= now);
     const card = (s) => ({ slug: s.slug, name: s.name, summary: s.summary || "", points: s.points || 0, minutes: s.loi || null, source: s.source, launchedAt: s.active?.from || s.createdAt || null });
 
-    const available = research.filter((s) => open(s) && !taken.has(s.slug) && qualifies(s.filters, answers)).map(card);
-    const history = responses
+    // an invited member was picked for the survey, so its filters are not asked again
+    const invited = new Set(responses.filter((r) => norm(r.status) === "invited").map((r) => r.survey?.slug));
+    const partnerCard = (c) => ({ slug: c.slug, name: c.name, summary: "", points: c.points || 0, minutes: c.minutes || null, source: "external", launchedAt: c.createdAt });
+    const available = [
+        ...cards.filter((c) => c.status === "open").map(partnerCard),
+        ...research.filter((s) => open(s) && !taken.has(s.slug) && (invited.has(s.slug) || qualifies(s.filters, answers))).map(card),
+    ];
+    const started = cards.filter((c) => c.status === "started").map((c) => ({
+        slug: c.slug, kind: "survey", name: c.name, status: "in-progress", startedAt: c.startedAt, endedAt: null, points: 0, resumable: true,
+    }));
+    const history = [...started, ...taking
         .filter((r) => !NOT_RESEARCH.has(r.survey?.slug))
         .map((r) => ({
             slug: r.survey?.slug,
@@ -82,7 +96,7 @@ export async function surveysFor(user, profile = null) {
             endedAt: r.timeline?.end || null,
             points: norm(r.status) === "complete" ? r.points || 0 : 0,
             resumable: norm(r.status) === "dropout" && Boolean(bySlug[r.survey?.slug] && open(bySlug[r.survey?.slug])),
-        }));
+        }))];
     const count = (st) => history.filter((h) => h.status === st).length;
     const profileSurveys = await profileSurveysDone(user, profile || (await profileStatus(user).catch(() => null)));
     // newest first; a survey that is still running has no end date and sorts by its start

@@ -36,6 +36,13 @@ export default mongooseModel(
             type: Number,
             required:true,
             default:0
+        },
+        // the member's 1 to 5 stars from the status page (PUT /api/v1/survey/response)
+        rating: {
+            type: Number
+        },
+        ratedAt: {
+            type: Date
         }
     },
     [
