@@ -101,6 +101,24 @@ test("question, category, option, survey and profile changes and the answers lis
     assert.equal((await call(MHO, "PUT", `/api/v1/question/${q}`, { label: "Fixed" }, { token: admin.token })).status, 200);
 });
 
+test("a survey response is changed or deleted by admins only; a member reads just their own", async () => {
+    const other = await person(MHO);
+    const { insertedId: r } = await db.collection("Response").insertOne({ ...base(MHO), user: new mongoose.Types.ObjectId(member.id), status: "invited", survey: { slug: "admin-only", name: "Zzlocked" }, points: 100 });
+    const at = `/api/v1/response/${r}`;
+    const now = () => db.collection("Response").findOne({ _id: r });
+    for (const who of [member, other]) {
+        assert.equal((await call(MHO, "PUT", at, { status: "complete", points: 99999 }, { token: who.token })).status, 403);
+        assert.equal((await call(MHO, "DELETE", at, undefined, { token: who.token })).status, 403);
+    }
+    assert.equal((await call(MHO, "PUT", at, { status: "complete" })).status, 401);
+    const same = await now();
+    assert.deepEqual([same.status, same.points, same.isDeleted], ["invited", 100, false]);
+    assert.ok(!(await call(MHO, "GET", at, undefined, { token: other.token })).text.includes("Zzlocked"), "not another member's");
+    assert.ok((await call(MHO, "GET", at, undefined, { token: member.token })).text.includes(String(r)), "their own, as before");
+    assert.equal((await call(MHO, "PUT", at, { status: "terminate" }, { token: admin.token })).status, 200);
+    assert.equal((await now()).status, "terminate", "an admin still can");
+});
+
 test("sign-in: 10 wrong passwords lock the account, whatever address the bot uses", async () => {
     for (let i = 0; i < 10; i += 1) await call(MHO, "POST", "/api/v1/user/login", { mail: member.mail, password: `wrong-${i}` });
     const locked = await call(MHO, "POST", "/api/v1/user/login", { mail: member.mail, password: "anything" });
