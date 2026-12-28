@@ -13,6 +13,7 @@ import { LOGO, sectionArt } from "./art";
 import { sectionHref, sectionTitle } from "./parts";
 import { LanguageButton, LanguagePicker, TranslateStatus } from "./lang/Language";
 import { buildInbox, useSeen } from "./messages";
+import ProfilePrompt from "./ProfilePrompt";
 import "./theme.css";
 import { useLite } from "./perf";
 import "./header.css";
@@ -21,6 +22,7 @@ import "./prism.css";
 import "./story.css";
 import "./panels.css";
 import "./family.css";
+import "./prompt.css";
 
 const MUI_COLORS = { hcp: ["#5B4BFF", "#FF5A78"], caregiver: ["#9B1E4E", "#F2611B"], patient: ["#0F7EA8", "#F2611B"] };
 
@@ -365,6 +367,7 @@ function Frame({ children }) {
           <ThemeProvider theme={muiTheme}>{children}</ThemeProvider>
         </main>
       </div>
+      <ProfilePrompt member={member} />
       <LanguagePicker />
       <TranslateStatus />
     </div>

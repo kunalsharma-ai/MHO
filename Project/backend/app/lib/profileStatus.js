@@ -161,6 +161,7 @@ export async function profileStatus(user) {
             points: notApplicable ? 0 : Number(p.points) > 0 ? Number(p.points) : defaultProfilePoints(p.category || user.category),
             status: notApplicable || (total && answered === total) ? "complete" : answered > 0 ? "in-progress" : "not-started",
             ...(notApplicable ? { notApplicable: true } : {}),
+            ...(onlyOptional ? { optionalOnly: true } : {}), // the pop-up (member/profilePrompt.js) never asks for these
             missing: names.filter((n) => !done(n)).slice(0, 5).map((n) => qBy[n]?.label || n),
             empty: all.length === 0,
         };

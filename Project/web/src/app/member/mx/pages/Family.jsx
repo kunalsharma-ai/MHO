@@ -6,6 +6,7 @@
 // shown read-only. The server enforces the same rule (lib/guardian.js) and refuses anything else, and the change log
 // at the bottom is the server's own record.
 import React from "react";
+import { useSearchParams } from "next/navigation";
 import { api } from "@/util";
 import { useMx } from "../data";
 import { PageHead } from "../parts";
@@ -177,6 +178,29 @@ function History({ who, stamp }) {
   );
 }
 
+/** ?open=<profile slug> (the "please complete your profile" pop-up): that profile's tab, at its first unanswered question. */
+function OpenAt({ profiles, onPick }) {
+  const want = String(useSearchParams()?.get("open") || "").trim().toLowerCase();
+  const done = React.useRef("");
+  React.useEffect(() => {
+    if (!want || done.current === want) return undefined;
+    const at = profiles.findIndex((p) => String(p.slug || p.name).trim().toLowerCase() === want);
+    if (at < 0) return undefined;
+    done.current = want;
+    onPick(at);
+    const open = profiles[at].questions.find((q) => q.required !== false && !answeredQ(q)) || profiles[at].questions.find((q) => !answeredQ(q));
+    if (!open) return undefined;
+    const id = setTimeout(() => {
+      const el = document.getElementById(`gq-${open.name}-l`)?.closest("li");
+      el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+      el?.querySelector("input, select, textarea, button")?.focus({ preventScroll: true });
+    }, 350);
+    return () => clearTimeout(id);
+  }, [want, profiles, onPick]);
+  return null;
+}
+const answeredQ = (q) => q.answer && [].concat(q.answer.value ?? []).some((v) => String(v).trim() !== "");
+
 function SharedAnswers({ who }) {
   const [state, setState] = React.useState({ loading: true, data: null, error: "" });
   const [stamp, setStamp] = React.useState(0);
@@ -203,6 +227,7 @@ function SharedAnswers({ who }) {
             ? `You and ${teen.firstName} can both answer. Each answer shows who gave it, and only that person can change it.`
             : "You and your parent or guardian can both answer. Each answer shows who gave it, and only that person can change it."}</p>
         </div><span className="mx-chip info">{answered} of {all.length} answered</span></div>
+        {who === "me" && profiles.length > 0 && <React.Suspense fallback={null}><OpenAt profiles={profiles} onPick={setOpen} /></React.Suspense>}
         {!profiles.length ? <Empty icon="profile" title="No questions yet">There are no profile questions for members under 18 yet.</Empty> : (
           <>
             <div className="mx-gtabs" role="tablist" aria-label="Profiles">
