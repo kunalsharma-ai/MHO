@@ -1,5 +1,6 @@
 import express from "express";
 import * as partnerSurveys from "../../admin/partnerSurveys.js";
+import { promptFor, record as recordPrompt } from "../../member/profilePrompt.js";
 import { requireAdmin } from "../../../utils/access.js";
 import {
     Survey as surveyController,
@@ -598,5 +599,11 @@ router.patch("/details", async (req, res) => {
         return fail(500, "It could not be saved. Please try again.");
     }
 });
+
+// The "please finish your profile" pop-up (member/profilePrompt.js): what to show now, and what the member did with it
+router
+    .route("/profile-prompt")
+    .get(expressRoute(async (req) => ({ message: "", data: await promptFor(req) }), userController))
+    .post(expressRoute(async (req) => ({ message: "", data: await recordPrompt(req, String(req.body?.event || "")) }), userController));
 
 export default router;

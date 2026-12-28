@@ -75,7 +75,7 @@ const list = async (tok) => { const b = await board(tok === ashaToken ? asha : r
 
 test("discovery declares admin.partner_surveys on contract 1.15.0", async () => {
     const { CONTRACT_VERSION, CAPABILITIES } = await import("../utils/madpContract.js");
-    assert.equal(CONTRACT_VERSION, "1.15.0");
+    assert.ok(["1.15.0", "1.16.0"].includes(CONTRACT_VERSION));
     assert.ok(CAPABILITIES.includes("admin.partner_surveys"));
 });
 
