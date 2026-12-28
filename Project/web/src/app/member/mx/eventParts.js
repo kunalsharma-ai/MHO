@@ -11,7 +11,7 @@ export const PARTS = {
   icons: ".mx-fact .ico, .mx-item > .ic",
   cards: ".mx-card, .mx-way, .mx-item, .mx-ilist, .mx-reader",
   edges: ".mx-dialcard, .mx-tabs, .scard",
-  heroes: ".mx-wel, .mx-vault, .mx-navcard",
+  heroes: ".smr-hero, .mx-wel, .mx-vault, .mx-navcard",
   panels: ".mx-head",
   titles: ".mx-card h2:not(.big), .mx-main .sec-title",
   primary: ".mx-main .mx-btn:not(.ghost), .mx-main .btn.cta, .mx-main .btn.primary",
