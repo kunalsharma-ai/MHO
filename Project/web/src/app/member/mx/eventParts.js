@@ -1,0 +1,32 @@
+// Where the member area keeps its parts, for the special-day engine (./events/runtime/skin.js). The engine dresses these
+// for the day and takes everything off again; a new event needs no change here. A new kind of card or button does.
+export const PARTS = {
+  clear: ".mx-bg, .mho-app.mho-section",
+  header: ".mx-top",
+  side: ".mx-nav",
+  pops: ".mx-menu",
+  row: ".mx-nav > a",
+  on: ".mx-nav > a[aria-current=page]",
+  tile: ".mx-nav > a .ic, .mx-bell, .mx-burger",
+  icons: ".mx-fact .ico, .mx-item > .ic",
+  cards: ".mx-card, .mx-way, .mx-item, .mx-ilist, .mx-reader",
+  edges: ".mx-dialcard, .mx-tabs, .scard",
+  heroes: ".mx-wel, .mx-vault, .mx-navcard",
+  panels: ".mx-head",
+  titles: ".mx-card h2:not(.big), .mx-main .sec-title",
+  primary: ".mx-main .mx-btn:not(.ghost), .mx-main .btn.cta, .mx-main .btn.primary",
+  ghost: ".mx-main .mx-btn.ghost",
+  inputs: ".mx-main .mx-input, .mx-isearch",
+  heads: ".mx-main thead th",
+  rules: ".mx-main hr",
+  empty: ".mx-main .mx-empty",
+  loading: ".mx-skel",
+  main: ".mx-main",
+  tokens: {
+    ink: ["--ink", "--ink-2", "--nav-ink", "--bar-ink"],
+    mute: ["--muted"],
+    face: ["--card", "--card-solid", "--field"],
+    line: ["--line", "--line-2"],
+    accent: ["--accent-ink"],
+  },
+};

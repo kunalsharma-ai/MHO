@@ -449,7 +449,7 @@ function PrivacyTab() {
 // The same controls as the header: they change the whole member area at once and are kept in this browser.
 function PreferencesTab() {
   const { mode, setMode, langMeta, openPicker, palette, setPalette, sound, toggleSound } = useMx();
-  const [days, setDays] = useEventChoice();
+  const [days, setDays, still, setStill] = useEventChoice();
   return (
     <div className="mx-form mx-prefs" style={{ maxWidth: 640 }}>
       <p className="mx-muted">These settings are kept in this browser and apply straight away. Nothing reloads.</p>
@@ -469,6 +469,7 @@ function PreferencesTab() {
         <div className="mx-filters" role="radiogroup" aria-label="Special-day themes" id="mx-days">
           {EVENT_MODES.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={days === k} aria-pressed={days === k} onClick={() => setDays(k)}>{l}</button>)}
         </div>
+        <label className="mx-check" style={{ marginTop: 10 }}><input type="checkbox" checked={still} onChange={(e) => setStill(e.target.checked)} />Keep special days still: the background, colours and icons stay, nothing moves (kept on this device)</label>
       </Field>
       <Field label="Language" id="mx-lang" hint="Menus, pages and profile questionnaires switch at once.">
         <button type="button" id="mx-lang" className="mx-btn ghost" onClick={() => openPicker?.()}><Icon name="globe" size={16} />{langMeta?.native || langMeta?.name || "English"}<Icon name="chev" size={14} /></button>

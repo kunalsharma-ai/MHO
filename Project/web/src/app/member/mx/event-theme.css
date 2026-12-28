@@ -1,4 +1,5 @@
-/* Special-day themes (EventTheme.jsx). The card and the page picture bring their own styles. */
+/* Special-day themes (EventTheme.jsx). The background, the greeting line and the look of the day bring their
+   own styles; the parts they dress are named in eventParts.js. */
 .mx .mx-evt-page { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 .mx .mx-evt-card:empty { display: none; } /* no gap on an ordinary day */
 .mx .mx-evt-card .evt { margin: 0; }

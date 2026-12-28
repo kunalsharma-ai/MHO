@@ -348,11 +348,13 @@ function useScrollGuard(path) {
 }
 
 function Frame({ children }) {
-  const { member, d, panel, mode, palette, lang, langMeta } = useMx();
+  const { member, d, panel, mode: own, palette, lang, langMeta } = useMx();
   const lite = useLite();
   const [navOpen, setNavOpen] = React.useState(false);
   const [eventColours, setEventColours] = React.useState(null); // of a special day, over the member's own theme
+  const mode = eventColours?.dark ? "dark" : own; // a night festival shows the dark look
   const path = usePathname();
+  const page = (path || "").split("/")[2] || "dashboard";
   React.useEffect(() => setNavOpen(false), [path]);
   useScrollGuard(path);
   const muiTheme = React.useMemo(() => {
@@ -361,9 +363,9 @@ function Frame({ children }) {
     return createTheme(baseTheme, { palette: { primary: { main: a, contrastText: "#fff" }, secondary: { main: b, contrastText: "#fff" } } });
   }, [panel, palette]);
   return (
-    <div className="mx" data-page={(path || "").split("/")[2] || "dashboard"} data-lite={lite ? "" : undefined} data-panel={panel} data-mode={mode} data-palette={palette} lang={lang} dir={langMeta.dir || "ltr"} data-nav={navOpen ? "open" : undefined} style={eventVars(eventColours, panel) || themeVars(palette, panel)}>
+    <div className="mx" data-page={page} data-lite={lite ? "" : undefined} data-panel={panel} data-mode={mode} data-palette={palette} lang={lang} dir={langMeta.dir || "ltr"} data-nav={navOpen ? "open" : undefined} style={eventVars(eventColours, panel) || themeVars(palette, panel)}>
       <div className="mx-bg" aria-hidden="true"><span className="mx-amb"><i /><i /><i /></span></div>
-      <EventThemeProvider dark={mode === "dark"} still={lite} onColours={setEventColours}>
+      <EventThemeProvider dark={own === "dark"} still={lite} onColours={setEventColours} section={page}>
       <OnboardingTour member={member} greeting="Welcome" userName={firstName(member, d)} />
       <Top onMenu={() => setNavOpen(true)} />
       <div className="mx-frame">
