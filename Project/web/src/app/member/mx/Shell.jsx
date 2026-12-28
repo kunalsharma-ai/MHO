@@ -14,6 +14,7 @@ import { sectionHref, sectionTitle } from "./parts";
 import { LanguageButton, LanguagePicker, TranslateStatus } from "./lang/Language";
 import { buildInbox, isNew, useSeen } from "./messages";
 import ProfilePrompt from "./ProfilePrompt";
+import { SocialPopup, useSocial } from "./social";
 import { EventThemeProvider, eventVars } from "./EventTheme";
 import "./theme.css";
 import { useLite } from "./perf";
@@ -292,6 +293,8 @@ function Nav({ onNavigate }) {
   const total = d?.profile?.sections?.length || 0;
   const done = (d?.profile?.sections || []).filter((s) => s.status === "complete").length;
   const { tickets, family } = useMx();
+  const social = useSocial();
+  const inMenu = { "/member/guardian": family?.isTeen || family?.children > 0, "/member/social-rewards": social.section };
   const [seen] = useSeen();
   const unread = buildInbox({ d, notes, tickets: tickets.list }).filter((m) => isNew(m, seen)).length;
   const counts = { "/member/surveys": d?.surveys?.counts?.available || 0, "/member/messages": unread, "/member/notifications": notes.filter((n) => n.level === "action").length };
@@ -299,7 +302,7 @@ function Nav({ onNavigate }) {
     <nav className="mx-nav" aria-label="Member pages">
       <Link href="/member/dashboard" className="mx-navbrand" aria-label="My Health Opinions, dashboard" tabIndex={-1}><img src={LOGO} alt="" width="114" height="32" /></Link>
       <span className="cap">{t("menu")}</span>
-      {NAV.filter(([, href]) => href !== "/member/guardian" || family?.isTeen || family?.children > 0).map(([label, href, icon, tour, key], i) => {
+      {NAV.filter(([, href]) => !(href in inMenu) || inMenu[href]).map(([label, href, icon, tour, key], i) => {
         const on = path === href || path.startsWith(`${href}/`) || (href === "/member/myaccount" && path.startsWith("/member/settings"));
         return (
           <Link key={href} href={href} data-tour={tour} aria-current={on ? "page" : undefined} style={{ "--i": i }} onClick={onNavigate}>
@@ -371,6 +374,7 @@ function Frame({ children }) {
         </main>
       </div>
       <ProfilePrompt member={member} />
+      <SocialPopup />
       <LanguagePicker />
       <TranslateStatus />
       </EventThemeProvider>

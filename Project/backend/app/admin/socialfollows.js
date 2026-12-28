@@ -8,7 +8,7 @@ import fs from "fs";
 import path from "path";
 import mongoose from "mongoose";
 import { SocialFollow, Reward, User } from "../model/index.js";
-import { findShot } from "../routes/api/Socials.js";
+import { findShot } from "../utils/socialShots.js";
 import { AdminError } from "./http.js";
 import { maskEmail } from "./mask.js";
 

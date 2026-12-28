@@ -13,6 +13,7 @@ import { levelOf, earnedOf, badgesOf, calendarOf, monthOf } from "../engage";
 import { buildInbox, isNew, useSeen } from "../messages";
 import Scene3D from "../Scene3D";
 import { sectionArt } from "../art";
+import { SocialBanner, useSocial } from "../social";
 import { EventBanner } from "../EventTheme";
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
@@ -176,6 +177,7 @@ function Quests() {
   React.useEffect(() => { api.get("/api/v1/me/invite").then((r) => setInv(Array.isArray(r?.data) ? r.data.length : 0)).catch(() => setInv(0)); }, []);
   const alerts = [].concat(ans["communication-methods"] || []).length > 0;
   const pay = Boolean(ans["payment-method-primary"] || ans["payment-method"]);
+  const rewards = useSocial();
   const social = activity.rows.some((r) => r.type === "Social");
   const consentOk = !d?.notifications?.some((n) => n.action === "consent");
   const list = [
@@ -183,7 +185,9 @@ function Quests() {
     ["bell", "Turn on survey alerts", alerts ? "You will hear first" : "WhatsApp, email or SMS", alerts, "/member/myaccount?tab=notifications"],
     ["card", "Choose how you get paid", pay ? "Payout method saved" : "PayPal, UPI, bank and more", pay, "/member/myaccount?tab=payment"],
     ["share", "Invite a friend", inv ? `${inv} invitation${inv === 1 ? "" : "s"} sent` : "100 points when they verify", Boolean(inv), "/member/referrals"],
-    ["megaphone", "Follow MHO on social media", social ? "Approved, thank you" : "50 points once approved", social, "/member/referrals#follow"],
+    rewards.open
+      ? ["megaphone", "Post about MHO on social media", "Earn points for a post, reel or story", false, "/member/social-rewards"]
+      : ["megaphone", "Follow MHO on social media", social ? "Approved, thank you" : "50 points once approved", social, "/member/referrals#follow"],
     ["shield", "Privacy and consent up to date", consentOk ? "All signed" : "Please review your consent", consentOk, "/member/myaccount?tab=privacy"],
   ];
   const done = list.filter((x) => x[3]).length;
@@ -247,6 +251,7 @@ export default function Home() {
     <>
       <EventBanner />
       <Hero />
+      <SocialBanner />
       {dash.error && <div className="mx-alert bad" role="alert"><Icon name="alert" size={18} />We could not load your dashboard just now. Your data is safe; please refresh the page in a moment.</div>}
       <div className={`mx-dash d-${panel}`} data-tour="stats">
         {order.map((k, i) => {
