@@ -36,7 +36,7 @@ import * as profilePrompt from "../member/profilePrompt.js";
 import * as merge from "./merge.js";
 
 // Capabilities of the MADP Panel API Contract served here (added to this backend's contract discovery).
-export const ADMIN_CAPABILITIES = ["admin.members", "admin.question_bank", "admin.profiles", "admin.segments", "admin.audiences", "admin.surveys", "admin.points", "admin.quality", "admin.tickets", "admin.teens", "admin.data_requests", "admin.help", "admin.content", "admin.messages", "admin.experts", "admin.switches", "admin.reminders", "admin.token", "admin.support.status", "admin.support.actions", "admin.quality_settings", "admin.support.link", "admin.members.contact", "admin.members.delete", "admin.members.duplicates", "admin.trash", "admin.profiles.create", "admin.question_bank.option", "admin.social_follows", "admin.ratings", "admin.teens.guardian_address", "admin.partner_surveys", "admin.profile_prompt"];
+export const ADMIN_CAPABILITIES = ["admin.members", "admin.question_bank", "admin.profiles", "admin.segments", "admin.audiences", "admin.surveys", "admin.points", "admin.quality", "admin.tickets", "admin.teens", "admin.data_requests", "admin.help", "admin.content", "admin.messages", "admin.experts", "admin.switches", "admin.reminders", "admin.token", "admin.support.status", "admin.support.actions", "admin.quality_settings", "admin.support.link", "admin.members.contact", "admin.members.delete", "admin.members.duplicates", "admin.trash", "admin.profiles.create", "admin.question_bank.option", "admin.social_follows", "admin.ratings", "admin.teens.guardian_address", "admin.partner_surveys", "admin.profile_prompt", "admin.messages.styles"];
 
 const router = express.Router();
 // Bank imports can be several MB (the app-wide JSON parser skips /api/v1/admin).
@@ -180,13 +180,13 @@ router.get("/content/:id/revisions", handle((req) => content.revisions(req.admin
 router.get("/content/:id/revisions/:version", handle((req) => content.revision(req.adminOrigin, req.params.id, req.params.version)));
 router.post("/content/:id/revisions/:version/restore", handle((req) => content.restore(req.adminOrigin, req.params.id, req.params.version, req.adminActor)));
 
-// Portal messages (admin.messages): drafts and counts. Sending answers 501 (no member inbox here yet).
+// Portal messages (admin.messages): drafts, counts, sending to members' bell and Messages page, withdrawing.
 router.get("/messages", handle((req) => messages.list(req.adminOrigin, req.query)));
 router.post("/messages", handle((req) => messages.create(req.adminOrigin, req.body || {}, req.adminActor)));
 router.get("/messages/:id", handle((req) => messages.get(req.adminOrigin, req.params.id)));
 router.put("/messages/:id", handle((req) => messages.update(req.adminOrigin, req.params.id, req.body || {})));
 router.post("/messages/:id/preview", handle((req) => messages.preview(req.adminOrigin, req.params.id, req.body || {})));
-router.post("/messages/:id/send", handle((req) => messages.send(req.adminOrigin, req.params.id)));
+router.post("/messages/:id/send", handle((req) => messages.send(req.adminOrigin, req.params.id, req.body || {}, req.adminActor)));
 router.post("/messages/:id/withdraw", handle((req) => messages.withdraw(req.adminOrigin, req.params.id, req.adminActor)));
 
 // Expert verification (admin.experts). Empty until this panel's members can file a request.

@@ -2,7 +2,7 @@
 // GET /api/v1/contract tells MADP which contract version this backend speaks and which capabilities it serves, so
 // MADP only calls those. It holds no personal data. Admin or integrated-app token only, like the changes feeds.
 export const CONTRACT = "madp-panel-api";
-export const CONTRACT_VERSION = "1.16.0";
+export const CONTRACT_VERSION = "1.17.0";
 
 // What this backend serves for every tenant (routes/api/Question.js, Option.js, Profile.js, User.js, Changes.js).
 // Plus the super admin console's members, question bank, profiles, segments and audiences, surveys, points, quality
@@ -72,6 +72,8 @@ export const CAPABILITIES = [
     "admin.partner_surveys",
     // the "please finish your profile" pop-up of the member area (app/member/profilePrompt.js), contract 1.16.0
     "admin.profile_prompt",
+    // a portal message can carry a celebration look (New Year, Festival, Thank you), contract 1.17.0
+    "admin.messages.styles",
     // MyHealthOpinions answers are health data (special category) on every tenant of this backend
     "special_category"
 ];

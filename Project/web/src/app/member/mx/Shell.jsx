@@ -12,7 +12,7 @@ import { Icon, Toasts, useCountUp } from "./kit";
 import { LOGO, sectionArt } from "./art";
 import { sectionHref, sectionTitle } from "./parts";
 import { LanguageButton, LanguagePicker, TranslateStatus } from "./lang/Language";
-import { buildInbox, useSeen } from "./messages";
+import { buildInbox, isNew, useSeen } from "./messages";
 import ProfilePrompt from "./ProfilePrompt";
 import "./theme.css";
 import { useLite } from "./perf";
@@ -123,7 +123,7 @@ function Bell() {
   React.useEffect(() => setSeen(readSeen()), []);
   const close = React.useCallback(() => setOpen(false), []);
   const ref = useAway(open, close);
-  const fresh = notes.filter((n) => !seen.has(noteKey(n)));
+  const fresh = notes.filter((n) => !n.read && !seen.has(noteKey(n)));
   const toggle = () => {
     const next = !open; setOpen(next);
     if (next && fresh.length) {
@@ -292,7 +292,7 @@ function Nav({ onNavigate }) {
   const done = (d?.profile?.sections || []).filter((s) => s.status === "complete").length;
   const { tickets, family } = useMx();
   const [seen] = useSeen();
-  const unread = buildInbox({ d, notes, tickets: tickets.list }).filter((m) => !seen.has(m.key)).length;
+  const unread = buildInbox({ d, notes, tickets: tickets.list }).filter((m) => isNew(m, seen)).length;
   const counts = { "/member/surveys": d?.surveys?.counts?.available || 0, "/member/messages": unread, "/member/notifications": notes.filter((n) => n.level === "action").length };
   return (
     <nav className="mx-nav" aria-label="Member pages">

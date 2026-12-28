@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import { mongooseModel } from "../../utils/index.js";
 
-// A portal message from the team to members, drafted in the MADP console (same shape as the MFR backend). This panel's
-// member area has no inbox for these yet, so a draft can be written and counted but not sent (admin/messages.js).
+// A portal message from the team to members, drafted in the MADP console (same shape as the MFR backend). It shows
+// in the member's bell and Messages page (member/alerts.js); it is never e-mailed.
 export default mongooseModel(
     "AdminMessage",
     {
@@ -11,6 +11,7 @@ export default mongooseModel(
         body: { type: String, required: true, maxlength: 4000 },
         cta: { type: String, trim: true, maxlength: 300 },
         ctaLabel: { type: String, trim: true, maxlength: 60 },
+        style: { type: String, enum: ["normal", "new_year", "festival", "thank_you"], default: "normal" }, // the look when opened
         filter: { type: mongoose.Schema.Types.Mixed, default: {} },
         status: { type: String, enum: ["draft", "sent", "withdrawn"], default: "draft" },
         recipients: { type: Number, default: 0 },

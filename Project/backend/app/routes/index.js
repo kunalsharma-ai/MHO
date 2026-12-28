@@ -11,6 +11,7 @@ import userRouter from "./api/User.js";
 import feasibilityRouter from "./api/Feasibility.js";
 import projectRouter from "./api/ProjectLaunch.js";
 import supportRouter from "./api/Support.js";
+import alertsRouter from "./api/Alerts.js";
 import helpdeskRouter from "./api/Helpdesk.js";
 import forgotPassword from "./api/forgotPassword.js";
 import meResponse from "./api/Response.js";
@@ -77,6 +78,8 @@ router
     .use("/api/v1/me", isAuthenticated, meRouter)
     .use("/api/v1/response", isAuthenticated, meResponse)
     .use("/api/v1/support", isAuthenticated, supportRouter)
+    // messages the team sends members from MADP (Portal messages): the bell and the Messages page
+    .use("/api/v1/alerts", isAuthenticated, alertsRouter)
     // Help desk answered by MADP's automated support (member/helpdesk.js); off until MADP links it over the panel token
     .use("/api/v1/helpdesk", isAuthenticated, helpdeskRouter)
     .use("/api/v1/project", requireAdmin, projectRouter)
