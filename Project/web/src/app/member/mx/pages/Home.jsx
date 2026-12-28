@@ -13,6 +13,7 @@ import { levelOf, earnedOf, badgesOf, calendarOf, monthOf } from "../engage";
 import { buildInbox, isNew, useSeen } from "../messages";
 import Scene3D from "../Scene3D";
 import { sectionArt } from "../art";
+import { EventBanner } from "../EventTheme";
 
 const greet = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 const TAGLINE = {
@@ -244,6 +245,7 @@ export default function Home() {
   const order = ORDER[panel] || ORDER.patient;
   return (
     <>
+      <EventBanner />
       <Hero />
       {dash.error && <div className="mx-alert bad" role="alert"><Icon name="alert" size={18} />We could not load your dashboard just now. Your data is safe; please refresh the page in a moment.</div>}
       <div className={`mx-dash d-${panel}`} data-tour="stats">
