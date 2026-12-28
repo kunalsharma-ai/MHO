@@ -12,6 +12,7 @@ import { Icon, Empty, Field, Modal, useToast, apiOk, apiMessage, fmtDate, cap } 
 import { loadRewardRows, fmtLoi, SOCIAL_POINTS, REFERRAL_POINTS } from "../rewardsData";
 import { sectionArt, pageArt } from "../art";
 import { useHelpdesk } from "./HelpDesk";
+import { useSocial } from "../social";
 
 const STATUS = { complete: ["Completed", "ok"], approved: ["Approved", "ok"], credited: ["Credited", "ok"], pending: ["Awaiting approval", "warn"], rejected: ["Not approved", "bad"], paid: ["Paid out", "info"], terminate: ["Did not qualify", "bad"], overquota: ["Quota full", "warn"], dropout: ["Not finished", "info"] };
 const PAY_LABEL = { "wire-transfer": "Bank transfer", upi: "UPI", paypal: "PayPal", "amazon-gift-card": "Amazon gift card", "healthcare-report": "Healthcare report" };
@@ -84,11 +85,14 @@ function Sources({ rows, ready }) {
 
 /** Ways to earn, with the values the platform actually pays. */
 function WaysToEarn() {
+  const social = useSocial();
   const ways = [
     ["surveys", "coral", "Take surveys", "Each survey shows its points before you start. Completed surveys pay in full.", "/member/surveys", "See surveys"],
     ["profile", "violet", "Complete profiles", "Finished profiles add points and unlock surveys that match you.", "/member/profile", "My profiles"],
     ["share", "pink", `Invite friends · ${REFERRAL_POINTS} points`, "For each friend who joins with your link and verifies their email.", "/member/referrals", "Invite"],
-    ["megaphone", "teal", `Follow MHO · ${SOCIAL_POINTS} points`, "Once our team approves your follow on a social platform.", "/member/referrals#follow", "Follow"],
+    social.open
+      ? ["megaphone", "teal", "Social Media Rewards", "Post about MHO, send us the link and earn points once it is approved.", "/member/social-rewards", "See how"]
+      : ["megaphone", "teal", `Follow MHO · ${SOCIAL_POINTS} points`, "Once our team approves your follow on a social platform.", "/member/referrals#follow", "Follow"],
   ];
   return (
     <section className="mx-ways" aria-label="Ways to earn">
