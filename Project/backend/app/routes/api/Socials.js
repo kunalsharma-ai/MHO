@@ -12,13 +12,12 @@
 //   GET  /api/v1/follow-social/screenshot/:id  admin: the screenshot of a request
 // Answers are { status, message, data }.
 import express from "express";
-import fs from "fs";
-import path from "path";
-import os from "os";
 import crypto from "crypto";
 import mongoose from "mongoose";
 import { Social, SocialFollow, Reward, User } from "../../model/index.js";
 import { requireAdmin, requireMember, optionalMember } from "../../../utils/access.js";
+import { findShot, storeShot } from "../../utils/socialShots.js";
+import { replacesFollowCard } from "../../member/socialRewards.js";
 
 const ok = (res, message, data) => res.json({ status: "success", message, data });
 const bad = (res, code, message) => res.status(code).json({ status: "error", message, data: [] });
@@ -101,33 +100,6 @@ socials.get("/:id", requireAdmin, wrap(async (req, res) => {
 }));
 
 // ---- follow requests ---------------------------------------------------------------------------------------------------
-// Where screenshots go. The API runs as the "node" user in /app (backend Dockerfile), so the old fixed folder
-// /src/public/social/screenshots (docker-compose mounts ./uploads there, which the server creates owned by root) could
-// not be written: every "Verify" ended in "Something went wrong" (issue #114). The first folder that can be written is
-// used, and screenshots are read back from any of them. Keep MHO_SOCIAL_SHOTS (or the mounted folder) writable by
-// uid 1000 so screenshots survive a redeploy; the fallbacks inside the container do not.
-const SHOT_DIRS = [...new Set([
-    process.env.MHO_SOCIAL_SHOTS,
-    "/src/public/social/screenshots",
-    path.join(process.cwd(), "uploads", "social"),
-    path.join(os.tmpdir(), "mho-social-screenshots"),
-].filter(Boolean))];
-async function storeShot(name, shot) {
-    let last;
-    for (const dir of SHOT_DIRS) {
-        try {
-            fs.mkdirSync(dir, { recursive: true });
-            const file = path.join(dir, name);
-            if (typeof shot.mv === "function") await shot.mv(file);
-            else fs.writeFileSync(file, shot.data);
-            return file;
-        } catch (e) {
-            last = e;
-        }
-    }
-    throw last || new Error("no folder for screenshots");
-}
-export const findShot = (name) => SHOT_DIRS.map((d) => path.join(d, path.basename(name))).find((f) => fs.existsSync(f)) || "";
 const TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX = 5 * 1024 * 1024;
 const row = (f, u) => ({
@@ -138,6 +110,7 @@ const row = (f, u) => ({
 
 export const follow = express.Router();
 follow.post("/verify", requireMember, wrap(async (req, res) => {
+    if (await replacesFollowCard(req)) return bad(res, 409, "This has moved: please use the Social Media Rewards page.");
     const platform = norm(req.body?.platform);
     const socialId = String(req.body?.socialId ?? "").trim();
     const shot = req.files?.screenshot;

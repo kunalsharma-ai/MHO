@@ -19,7 +19,7 @@
 import mongoose from "mongoose";
 import {
     User, MemberMerge, PartnerSurvey, Response, Reward, PointsAdjustment, PointsHold, QualityEvent, MessageReceipt, DataRequest,
-    ExpertVerification, Answers, SocialFollow, Invites, OTP, AuthToken,
+    ExpertVerification, Answers, SocialFollow, SocialReward, Invites, OTP, AuthToken,
 } from "../model/index.js";
 import { row, ledgerEntries, balances } from "./members.js";
 import { AdminError } from "./http.js";
@@ -30,7 +30,7 @@ const isTeen = (u) => String(u?.category || "").includes("minor");
 
 // collection -> the field that points at the member, and how it is stored
 const OWNED = [
-    ...[Response, Reward, PointsAdjustment, PointsHold, QualityEvent, MessageReceipt, DataRequest, ExpertVerification, SocialFollow, PartnerSurvey]
+    ...[Response, Reward, PointsAdjustment, PointsHold, QualityEvent, MessageReceipt, DataRequest, ExpertVerification, SocialFollow, PartnerSurvey, SocialReward]
         .map((model) => ({ model, field: "user", as: "id" })),
     { model: Answers, field: "user", as: "string" },
     { model: Invites, field: "invitedBy", as: "string" },
