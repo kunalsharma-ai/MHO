@@ -94,6 +94,7 @@ export const NAV = [
   ["My Profile", "/member/profiles", "profile", "nav-profiles", "profile"],
   ["Surveys", "/member/surveys", "surveys", "nav-surveys", "surveys"],
   ["Rewards", "/member/rewards", "gift", "nav-rewards", "rewards"],
+  ["Social Media Rewards", "/member/social-rewards", "megaphone", "nav-social", "socialRewards"], // once it is on (Shell)
   ["Referrals", "/member/referrals", "share", "nav-referrals", "referrals"],
   ["Messages", "/member/messages", "inbox", "nav-messages", "messages"],
   ["Notifications", "/member/notifications", "bell", "nav-notifications", "notifications"],

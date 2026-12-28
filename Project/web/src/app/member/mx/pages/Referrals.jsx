@@ -12,6 +12,7 @@ import { PageHead } from "../parts";
 import { Icon, Empty, Field, Modal, useToast, apiOk, apiMessage, fmtDate, cap } from "../kit";
 import { REFERRAL_POINTS } from "../rewardsData";
 import { SCENES, sectionArt } from "../art";
+import { SocialBanner, useSocial } from "../social";
 
 const EMAIL = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 const PLATFORM = {
@@ -194,6 +195,7 @@ function FollowUs() {
 }
 
 export default function Referrals() {
+  const social = useSocial();
   const { member, panel } = useMx();
   const toast = useToast();
   const [origin, setOrigin] = React.useState("");
@@ -265,7 +267,8 @@ export default function Referrals() {
           </div>
         ) : <Empty icon="share" title="No invitations yet">Share your link or send an email invite above. Everyone you invite will be listed here with their status.</Empty>}
       </section>
-      <FollowUs />
+      {/* once Social Media Rewards is on, following is done there and the server refuses the old form */}
+      {social.open ? <SocialBanner /> : <FollowUs />}
     </>
   );
 }
