@@ -187,6 +187,11 @@ export function MxProvider({ children }) {
       .catch(() => live && setAlerts({ loading: false, list: [] }));
     return () => { live = false; };
   }, [member?._id, n]);
+  /** The member opened a message from the team: MADP counts it, and the numbers here follow at once. */
+  const readAlert = React.useCallback((id) => {
+    setAlerts((s) => ({ ...s, list: s.list.map((a) => (String(a._id) === id ? { ...a, read: true } : a)) }));
+    Promise.resolve(api.post(`/api/v1/alerts/${encodeURIComponent(id)}/read`, {})).catch(() => {});
+  }, []);
 
   // activity: every dated entry of the rewards history (surveys taken, profiles credited, friends, social follows)
   const [activity, setActivity] = React.useState({ ready: false, rows: [] });
@@ -250,24 +255,24 @@ export function MxProvider({ children }) {
     const d = dash.data;
     const notes = [
       ...((d?.notifications || []).map((x, i) => ({ id: `d${i}`, kind: x.kind, level: x.level, text: x.text, at: x.at, action: x.action, section: x.section }))),
-      ...alerts.list.map((a, i) => ({ id: `a${a._id || i}`, kind: "announcement", level: "info", text: a.title || a.subject || a.message || a.text || "Announcement", body: a.description || a.content || a.message, at: a.createdAt, link: a.link || a.url })),
+      ...alerts.list.map((a, i) => ({ id: `a${a._id || i}`, kind: "announcement", level: "info", text: a.title || a.subject || a.message || a.text || "Announcement", body: a.description || a.content || a.message, at: a.createdAt, link: a.cta || a.link || a.url, ...(a._id ? { msg: String(a._id), subtitle: a.subtitle || "", ctaLabel: a.ctaLabel || "", style: a.style || "normal", read: Boolean(a.read) } : {}) })),
     ];
     const langMeta = BY_CODE[lang] || BY_CODE.en;
     return {
-      member, panel, P: PANELS[panel], dash, d, balance, alerts, notes, reload, mode, setMode, palette, setPalette,
+      member, panel, P: PANELS[panel], dash, d, balance, alerts, readAlert, notes, reload, mode, setMode, palette, setPalette,
       activity, streak: streakOf(activity.rows), tickets, family,
       lang, langMeta, setLang, sectionLang: sectionLang(lang), t: tr(sectionLang(lang)),
       picker, openPicker: () => { import("./lang/sounds").catch(() => {}); setPicker(true); }, closePicker: () => setPicker(false),
       sound, toggleSound: () => setSoundEnabled(!isSoundEnabled()), txStatus, translateRest: retryWithGesture,
     };
-  }, [member, panel, dash, balance, alerts, reload, mode, setMode, lang, setLang, palette, setPalette, picker, sound, txStatus, activity, tickets, family]);
+  }, [member, panel, dash, balance, alerts, readAlert, reload, mode, setMode, lang, setLang, palette, setPalette, picker, sound, txStatus, activity, tickets, family]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export const useMx = () => React.useContext(Ctx);
 
-/** Where a dashboard notification leads. */
-export const noteHref = (n) => n.link || (n.action === "surveys" ? "/member/surveys" : n.action === "profile" ? `/member/profiles${n.section ? `?open=${encodeURIComponent(n.section)}` : ""}` : n.action === "consent" ? "/member/myaccount?tab=privacy" : null);
+/** Where a dashboard notification leads. A message from the team opens on the Messages page, with its own link inside. */
+export const noteHref = (n) => (n.msg ? `/member/messages?m=${encodeURIComponent(n.msg)}` : null) || n.link || (n.action === "surveys" ? "/member/surveys" : n.action === "profile" ? `/member/profiles${n.section ? `?open=${encodeURIComponent(n.section)}` : ""}` : n.action === "consent" ? "/member/myaccount?tab=privacy" : null);
 
 export const fullName = (m) => [m?.name?.first, m?.name?.middle, m?.name?.last].filter(Boolean).join(" ") || m?.fullName || "";
 export const firstName = (m, d) => m?.name?.first || d?.member?.firstName || m?.firstname || "";

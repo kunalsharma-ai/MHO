@@ -10,7 +10,7 @@ import { useMx, firstName, useAnswers } from "../data";
 import { Icon, useCountUp, fmtDate } from "../kit";
 import { InstantAlerts, PayoutDial, QualityGauge, InviteCard } from "./HomeParts";
 import { levelOf, earnedOf, badgesOf, calendarOf, monthOf } from "../engage";
-import { buildInbox, useSeen } from "../messages";
+import { buildInbox, isNew, useSeen } from "../messages";
 import Scene3D from "../Scene3D";
 import { sectionArt } from "../art";
 
@@ -209,7 +209,7 @@ function LatestMessages() {
   const { d, notes, tickets } = useMx();
   const [seen] = useSeen();
   const list = buildInbox({ d, notes, tickets: tickets.list }).slice(0, 4);
-  const unread = buildInbox({ d, notes, tickets: tickets.list }).filter((m) => !seen.has(m.key)).length;
+  const unread = buildInbox({ d, notes, tickets: tickets.list }).filter((m) => isNew(m, seen)).length;
   const IC = { survey: "surveys", notice: "megaphone", ticket: "ticket", notification: "bell" };
   return (
     <section className="mx-card mx-latest mx-rise" aria-labelledby="mx-lm-h" style={{ "--i": 6 }}>
@@ -218,8 +218,8 @@ function LatestMessages() {
       {!list.length ? <p className="mx-muted">New surveys, notices and replies from our team will arrive here.</p> : (
         <ul>
           {list.map((m, i) => (
-            <li key={m.key} className={`k-${m.kind}${seen.has(m.key) ? "" : " new"}`} style={{ "--i": i }}>
-              <Link href="/member/messages"><span className="ic"><Icon name={IC[m.kind]} size={16} /></span><span className="tx"><b>{m.title}</b><small>{m.at ? fmtDate(m.at) : ""}</small></span>{!seen.has(m.key) && <i className="dot" aria-label="Unread" />}</Link>
+            <li key={m.key} className={`k-${m.kind}${isNew(m, seen) ? " new" : ""}`} style={{ "--i": i }}>
+              <Link href="/member/messages"><span className="ic"><Icon name={IC[m.kind]} size={16} /></span><span className="tx"><b>{m.title}</b><small>{m.at ? fmtDate(m.at) : ""}</small></span>{isNew(m, seen) && <i className="dot" aria-label="Unread" />}</Link>
             </li>
           ))}
         </ul>

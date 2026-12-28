@@ -34,13 +34,15 @@ before(async () => {
     const admin = await col.insertOne({ origin: ORIGIN, role: "admin", name: { first: "Ada" }, mail: "ada@example.invalid", category: "b2c", isDeleted: false });
     const pro = await col.insertOne({ origin: ORIGIN, role: "user", name: { first: "Pia", last: "Pro" }, mail: "pia@example.invalid", category: PRO, isDeleted: false });
     const con = await col.insertOne({ origin: ORIGIN, role: "user", name: { first: "Cal" }, mail: "cal@example.invalid", category: "b2c", isDeleted: false });
-    await col.insertOne({ origin: ORIGIN, role: "user", name: { first: "Tia" }, mail: "tia@example.invalid", category: TEEN, isDeleted: false });
-    await col.insertOne({ origin: OTHER, role: "user", name: { first: "Oz" }, mail: "oz@example.invalid", category: "b2c", isDeleted: false });
-    Object.assign(ids, { pro: pro.insertedId, con: con.insertedId });
+    const teen = await col.insertOne({ origin: ORIGIN, role: "user", name: { first: "Tia" }, mail: "tia@example.invalid", category: TEEN, isDeleted: false });
+    const oz = await col.insertOne({ origin: OTHER, role: "user", name: { first: "Oz" }, mail: "oz@example.invalid", category: "b2c", isDeleted: false });
+    Object.assign(ids, { pro: pro.insertedId, con: con.insertedId, teen: teen.insertedId, oz: oz.insertedId });
     token = generate({ _id: String(admin.insertedId), origin: ORIGIN, role: "admin" });
     const app = express();
     app.use((req, res, next) => { req.origin = req.headers.host; next(); });
     app.use("/api/v1/admin", adminRouter);
+    const { default: alertsRouter } = await import("../app/routes/api/Alerts.js");
+    app.use("/api/v1/alerts", (req, _res, next) => { req.user = { _id: req.headers["x-test-user"] }; req.origin = req.headers["x-test-origin"] || ORIGIN; next(); }, alertsRouter);
     server = app.listen(0);
     url = `http://127.0.0.1:${server.address().port}/api/v1/admin`;
 });
@@ -51,6 +53,11 @@ after(async () => {
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
 });
+
+/** The member side: their inbox, or marking one message read. */
+const alerts = (who, { read, origin = ORIGIN } = {}) =>
+    fetch(`${url.replace("/admin", "/alerts")}${read ? `/${read}/read` : ""}`, { method: read ? "POST" : "GET", headers: { "x-test-user": String(ids[who]), "x-test-origin": origin } })
+        .then(async (r) => ({ status: r.status, body: await r.json() }));
 
 const call = (path, { method = "GET", body, actor = MADP_A } = {}) =>
     fetch(`${url}${path}`, {
@@ -107,26 +114,57 @@ test("site and legal pages: a legal page needs a second admin; the site reads th
     assert.equal(r.status, 400);
 });
 
-test("portal messages: draft, edit and count; sending is not available here and changes nothing", async (t) => {
+test("portal messages: draft, count, send once to members' inboxes, read, withdraw", async (t) => {
     if (!up) return t.skip("no MongoDB");
-    let r = await call("/messages", { method: "POST", body: { title: "Hello", body: "New surveys this week", cta: "/member/surveys" } });
+    let r = await call("/messages", { method: "POST", body: { title: "Hello", body: "New surveys this week", cta: "/member/surveys", style: "new_year" } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const id = r.body.data.id;
+    assert.equal(r.body.data.after.style, "new_year");
     r = await call("/messages", { method: "POST", body: { title: "Bad", body: "x", cta: "https://evil.example" } });
+    assert.equal(r.status, 400);
+    r = await call("/messages", { method: "POST", body: { title: "Bad", body: "x", style: "blink" } });
     assert.equal(r.status, 400);
     r = await call(`/messages/${id}`, { method: "PUT", body: { subtitle: "This week" } });
     assert.equal(r.status, 200);
+    assert.deepEqual((await alerts("pro")).body.data, []); // a draft is nobody's message
     r = await call(`/messages/${id}/preview`, { method: "POST", body: {} });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.data.teens, 0); // teens only when the filter names them
-    assert.ok(r.body.data.recipients >= 2);
+    const { recipients } = r.body.data;
+    assert.ok(recipients >= 2);
     r = await call(`/messages/${id}/send`, { method: "POST", body: {} });
-    assert.equal(r.status, 501);
-    assert.equal(await models.MessageReceipt.countDocuments({}), 0);
-    r = await call(`/messages/${id}`);
-    assert.equal(r.body.data.status, "draft");
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual([r.body.data.recipients, r.body.data.emailSent], [recipients, false]);
+    r = await call(`/messages/${id}/send`, { method: "POST", body: {} });
+    assert.equal(r.status, 409); // never twice
+    assert.equal(await models.MessageReceipt.countDocuments({}), recipients);
+
+    r = await alerts("pro");
+    assert.equal(r.body.data.length, 1);
+    const { title, message, cta, style, read } = r.body.data[0];
+    assert.deepEqual({ title, message, cta, style, read }, { title: "Hello", message: "New surveys this week", cta: "/member/surveys", style: "new_year", read: false });
+    assert.deepEqual((await alerts("teen")).body.data, []); // not a teen message
+    assert.deepEqual((await alerts("oz", { origin: OTHER })).body.data, []); // another brand
+    await alerts("teen", { read: id });
+    assert.equal((await call(`/messages/${id}`)).body.data.read, 0); // not their message
+    await alerts("pro", { read: id });
+    assert.equal((await alerts("pro")).body.data[0].read, true);
+    assert.equal((await call(`/messages/${id}`)).body.data.read, 1);
+
     r = await call(`/messages/${id}/withdraw`, { method: "POST" });
-    assert.equal(r.status, 409);
+    assert.equal(r.status, 200);
+    assert.deepEqual((await alerts("pro")).body.data, []);
+});
+
+test("portal messages: a teen message reaches teens only", async (t) => {
+    if (!up) return t.skip("no MongoDB");
+    let r = await call("/messages", { method: "POST", body: { title: "Teen news", body: "A new badge is out", filter: { categories: [TEEN] } } });
+    const id = r.body.data.id;
+    r = await call(`/messages/${id}/send`, { method: "POST", body: {} });
+    assert.equal(r.body.data.recipients, 1);
+    assert.equal((await alerts("teen")).body.data[0].style, "normal");
+    assert.deepEqual((await alerts("pro")).body.data, []);
+    await call(`/messages/${id}/withdraw`, { method: "POST" });
 });
 
 test("expert verification: list, open and decide a waiting request", async (t) => {

@@ -15,15 +15,15 @@ const at = (v) => { const t = v ? new Date(v).getTime() : NaN; return Number.isN
 const TICKET_STATE = { new: "Received", open: "Open", "in-progress": "In progress", inprogress: "In progress", pending: "Waiting for you", resolved: "Resolved", closed: "Closed" };
 export const ticketState = (s) => TICKET_STATE[String(s || "new").toLowerCase()] || String(s || "Received").replace(/^\w/, (c) => c.toUpperCase());
 
-/** Every message for the member, newest first. */
 /** A help desk ticket's status in the words the inbox uses for panel tickets. */
 const deskStatus = (t) => (t.solved ? "resolved" : t.status_label === "Waiting for you" ? "pending" : "open");
 
+/** Every message for the member, newest first. */
 export function buildInbox({ d, notes = [], tickets = [], desk = [] }) {
   const list = [];
   for (const n of notes) {
     if (n.kind === "announcement") {
-      list.push({ key: `a|${n.id}|${n.at || ""}`, kind: "notice", title: n.text, body: n.body || "", at: at(n.at), href: n.link || null, level: "info" });
+      list.push({ key: `a|${n.id}|${n.at || ""}`, kind: "notice", title: n.text, body: n.body || "", at: at(n.at), href: n.link || null, level: "info", msg: n.msg || null, subtitle: n.subtitle || "", ctaLabel: n.ctaLabel || "", style: n.style || "normal", read: Boolean(n.read) });
     } else {
       list.push({ key: `n|${n.kind || ""}|${n.text}|${n.at || ""}`, kind: "notification", title: n.text, body: "", at: at(n.at), href: noteHref(n), level: n.level || "info" });
     }
@@ -47,6 +47,9 @@ export function buildInbox({ d, notes = [], tickets = [], desk = [] }) {
   }
   return list.sort((a, b) => b.at - a.at);
 }
+
+/** Not opened yet: neither in this browser nor, for a message from the team, on another device. */
+export const isNew = (m, seen) => !m.read && !seen.has(m.key);
 
 /** Read state of messages in this browser: [seen set, markRead(keys), markAllRead()]. */
 export function useSeen() {
