@@ -207,7 +207,7 @@ export function Vault({ compact }) {
       <h2 id="mx-vault-h" style={{ marginTop: 6 }}>{P.vault}</h2>
       {!compact && <p className="sub">{P.vaultSub}</p>}
       <div className="mx-vtiles">
-        <div className="mx-vtile"><small>Reward points</small><b><span className="mx-coin"><Icon name="coin" size={15} /></span>{pts.toLocaleString()}</b><span>{balance.pending > 0 ? `${balance.pending.toLocaleString()} awaiting survey approval` : balance.rate ? `Worth about $${(balance.points * balance.rate).toFixed(2)}` : "Points balance"}</span></div>
+        <div className="mx-vtile"><small>Redeemable Survey Rewards</small><b><span className="mx-coin"><Icon name="coin" size={15} /></span>{pts.toLocaleString()}</b><span>{balance.pending > 0 ? `${balance.pending.toLocaleString()} awaiting survey approval` : balance.rate ? `Worth about $${(balance.points * balance.rate).toFixed(2)}` : "Points balance"}</span></div>
         <div className="mx-vtile"><small>Quality score</small><b><span className="mx-qs"><Icon name="heart" size={14} /></span>{qs}</b><span>Shown on your member record</span></div>
         <div className="mx-vtile"><small>{panel === "hcp" ? "Genome sequenced" : panel === "caregiver" ? "Beads lit" : "Profiles complete"}</small><b>{done}<span style={{ fontSize: 15, color: "var(--v-muted)" }}> / {sections.length || "—"}</span></b><Meter value={sections.length ? done / sections.length : 0} label="Profiles complete" /></div>
         <div className="mx-vtile"><small>{left > 0 ? "Left to redeem" : "Surveys completed"}</small><b>{left > 0 ? left.toLocaleString() : surveysDone}</b><span>{left > 0 ? `${balance.threshold.toLocaleString()} approved points unlock a payout` : "Completed research surveys"}</span></div>

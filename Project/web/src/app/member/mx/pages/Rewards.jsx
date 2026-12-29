@@ -136,7 +136,7 @@ export default function Rewards() {
     <>
       <PageHead icon="gift" title="Rewards" art={pageArt(panel, "rewards")}
         lead="Your points, what they are worth, and every activity that earned them."
-        facts={[["Balance", `${balance.points.toLocaleString()} pts`], ...(balance.pending > 0 ? [["Awaiting approval", `${balance.pending.toLocaleString()} pts`]] : []), ...(worth ? [["Worth about", `$${worth}`]] : []), ...(balance.threshold ? [["Payout at", `${balance.threshold.toLocaleString()} pts`]] : [])]} />
+        facts={[["Redeemable Survey Rewards", `${balance.points.toLocaleString()} pts`], ...(balance.pending > 0 ? [["Awaiting approval", `${balance.pending.toLocaleString()} pts`]] : []), ...(worth ? [["Worth about", `$${worth}`]] : []), ...(balance.threshold ? [["Payout at", `${balance.threshold.toLocaleString()} pts`]] : [])]} />
       <Vault compact />
       <Sources rows={activity.rows} ready={activity.ready} />
       <WaysToEarn />
