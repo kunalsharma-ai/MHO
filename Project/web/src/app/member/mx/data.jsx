@@ -93,11 +93,11 @@ export function colourVars([a, b], deep, panel) {
 // [label, href, icon, tour id, i18n key]
 export const NAV = [
   ["Dashboard", "/member/dashboard", "home", "nav-dashboard", "dashboard"],
+  ["SampConnect", "/member/connect", "globe", "nav-connect", "connect"], // once it is on (Shell)
   ["My Profile", "/member/profiles", "profile", "nav-profiles", "profile"],
   ["Surveys", "/member/surveys", "surveys", "nav-surveys", "surveys"],
   ["Rewards", "/member/rewards", "gift", "nav-rewards", "rewards"],
   ["Social Media Rewards", "/member/social-rewards", "megaphone", "nav-social", "socialRewards"], // once it is on (Shell)
-  ["SampConnect", "/member/connect", "globe", "nav-connect", "connect"], // once it is on (Shell)
   ["Referrals", "/member/referrals", "share", "nav-referrals", "referrals"],
   ["Messages", "/member/messages", "inbox", "nav-messages", "messages"],
   ["Notifications", "/member/notifications", "bell", "nav-notifications", "notifications"],

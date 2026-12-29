@@ -4,6 +4,7 @@
 import React from "react";
 import Link from "next/link";
 import { useMx, noteHref } from "../data";
+import { ConnectLogo, useConnectNews } from "../connect";
 import { PageHead } from "../parts";
 import { Icon, Empty, fmtDate } from "../kit";
 import { sectionArt, pageArt } from "../art";
@@ -16,7 +17,9 @@ const GROUPS = [
 const iconOf = { surveys: "surveys", profile: "profile", consent: "shield", "consent-ok": "shield", announcement: "bell" };
 
 export default function Notifications() {
-  const { notes, dash, alerts, panel, reload } = useMx();
+  const { notes: own, dash, alerts, panel, reload } = useMx();
+  const connect = useConnectNews(); // what waits in SampConnect
+  const notes = [...connect.items.map((i) => ({ id: i.id, kind: i.id, text: i.title, body: i.body, at: i.at, connect: i })), ...own];
   const loading = dash.loading || alerts.loading;
   const groupOf = (n) => (n.level === "action" || n.level === "warning" ? "action" : n.level === "done" ? "done" : "info");
   return (
@@ -43,9 +46,9 @@ export default function Notifications() {
                 const ext = href && /^https?:/.test(href);
                 return (
                   <li key={n.id} className="mx-item" style={{ "--i": i }}>
-                    <span className={`ic ${tone}`}><Icon name={iconOf[n.kind] || "bell"} size={18} /></span>
+                    {n.connect ? <span className="cnx-note"><ConnectLogo size={40} /></span> : <span className={`ic ${tone}`}><Icon name={iconOf[n.kind] || "bell"} size={18} /></span>}
                     <span className="tx"><b>{n.text}</b>{n.body && n.body !== n.text && <span>{String(n.body).replace(/<[^>]+>/g, " ").slice(0, 220)}</span>}{n.at && <span>{fmtDate(n.at)}</span>}</span>
-                    {href ? (ext ? <a className="mx-btn sm" href={href} target="_blank" rel="noopener noreferrer">Open</a> : <Link className="mx-btn sm" href={href}>{g === "action" ? "Do it now" : "Open"}</Link>) : <span />}
+                    {n.connect ? <button type="button" className="mx-btn sm" onClick={() => connect.open(n.connect)}>Open</button> : href ? (ext ? <a className="mx-btn sm" href={href} target="_blank" rel="noopener noreferrer">Open</a> : <Link className="mx-btn sm" href={href}>{g === "action" ? "Do it now" : "Open"}</Link>) : <span />}
                   </li>
                 );
               })}

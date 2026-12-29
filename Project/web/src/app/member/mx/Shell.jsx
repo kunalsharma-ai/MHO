@@ -16,7 +16,7 @@ import { buildInbox, isNew, useSeen } from "./messages";
 import ProfilePrompt from "./ProfilePrompt";
 import { SocialPopup, useSocial } from "./social";
 import { EventThemeProvider, eventVars } from "./EventTheme";
-import { ConnectLogo, ConnectPopup, useConnect } from "./connect";
+import { ConnectButton, ConnectLogo, ConnectPopup, useConnect, useConnectNews } from "./connect";
 import "./theme.css";
 import { useLite } from "./perf";
 import "./header.css";
@@ -120,7 +120,10 @@ const readSeen = () => { try { return new Set(JSON.parse(localStorage.getItem("m
 
 /** Bell: rings when something new arrives; the panel lists the latest notifications and links to each one. */
 function Bell() {
-  const { notes, t } = useMx();
+  const { notes: own, t } = useMx();
+  // what waits in SampConnect while the member is not there, on top of the list
+  const connect = useConnectNews();
+  const notes = [...connect.items.map((i) => ({ id: i.id, kind: i.id, text: i.text, at: i.at, read: !i.isNew, connect: i })), ...own];
   const [open, setOpen] = React.useState(false);
   const [seen, setSeen] = React.useState(() => new Set());
   React.useEffect(() => setSeen(readSeen()), []);
@@ -152,10 +155,10 @@ function Bell() {
             <ul>
               {list.map((n, i) => {
                 const href = noteHref(n);
-                const body = (<><span className={`ic ${n.level || "info"}`}><Icon name={n.kind === "announcement" ? "spark" : n.action === "surveys" ? "surveys" : n.action === "consent" ? "shield" : n.action === "profile" ? "profile" : "bell"} size={16} /></span>
+                const body = (<>{n.connect ? <span className="cnx-note"><ConnectLogo size={34} /></span> : <span className={`ic ${n.level || "info"}`}><Icon name={n.kind === "announcement" ? "spark" : n.action === "surveys" ? "surveys" : n.action === "consent" ? "shield" : n.action === "profile" ? "profile" : "bell"} size={16} /></span>}
                   <span className="tx"><b>{n.text}</b>{n.at && <small>{new Date(n.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small>}</span>
                   {fresh.some((f) => noteKey(f) === noteKey(n)) && <span className="new" aria-label="new" />}</>);
-                return <li key={n.id || i} style={{ "--i": i }}>{href ? <Link href={href} onClick={close}>{body}</Link> : <div>{body}</div>}</li>;
+                return <li key={n.id || i} style={{ "--i": i }}>{n.connect ? <button type="button" className="mx-note-open" onClick={() => { close(); connect.open(n.connect); }}>{body}</button> : href ? <Link href={href} onClick={close}>{body}</Link> : <div>{body}</div>}</li>;
               })}
             </ul>
           )}
@@ -380,6 +383,7 @@ function Frame({ children }) {
       <ProfilePrompt member={member} />
       <SocialPopup />
       <ConnectPopup />
+      <ConnectButton />
       <LanguagePicker />
       <TranslateStatus />
       </EventThemeProvider>
