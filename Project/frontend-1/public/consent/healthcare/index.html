@@ -44,7 +44,7 @@
       c.termsVersion = d.termsVersion;
       c.submitUrl = '/api/v1/me/consent';
       c.headers = { Authorization: 'Bearer ' + token };
-      c.continueUrl = REVIEW ? BACK : d.continueUrl;
+      c.continueUrl = REVIEW ? BACK : '/member/connect?terms=1'; // the SAM Network Terms, then the dashboard
       c.onDecline = function () {
         // reviewing a signed consent: leaving without signing keeps the signature already on record
         if (REVIEW && d.status === 'valid') { location.replace(BACK); return; }
