@@ -131,7 +131,8 @@ test("snapshot: masked contact, points, threshold and the chosen survey, never i
     assert.ok(!/diabetes/i.test(JSON.stringify(s)), "no survey topic leaves the panel");
     assert.equal(s.account_status, "active");
     assert.equal(s.points_balance, 500);
-    assert.equal(s.redeem_threshold, 2500);
+    assert.equal(s.redeem_threshold, 20000, "a patient needs 20,000 points ($20)");
+    assert.equal(s.min_redemption, 20000);
     assert.equal(s.redemption, null);
     assert.equal(s.survey.survey_ref, ids.done);
     assert.equal(s.survey.status, "complete");

@@ -16,12 +16,23 @@ import mongoose from "mongoose";
 import { profileStatus } from "./profileStatus.js";
 import { creditQuality } from "./qualityCredit.js";
 import { openHolds, holdOf } from "./pointsHolds.js";
+import { segmentOf } from "./segments.js";
 
 export const PROFILE_POINTS = 50;
 export const REFERRAL_POINTS = 100;
-// Payout level and value of a point. 2,500 is what GET /api/v1/me/points has always answered; 1,000 points = $1.00 is what
-// all three panel designs show ("1,000 points = $1.00"). Both can be set per server without a code change.
-export const PAYOUT_THRESHOLD = Number(process.env.MHO_PAYOUT_THRESHOLD) > 0 ? Number(process.env.MHO_PAYOUT_THRESHOLD) : 2500;
+// Payout level per segment and value of a point. Kunal set the levels on 2026-12-29: patients and caregivers 20,000
+// points ($20), healthcare professionals 50,000 points ($50), at 1,000 points = $1.00 (what all three panel designs show).
+// Each can be changed per server without a code change: MHO_PAYOUT_THRESHOLD_PATIENT, _CAREGIVER, _HCP.
+// MHO_PAYOUT_THRESHOLD (the old single setting) now only applies to a member whose category names no segment.
+const envPoints = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
+export const PAYOUT_THRESHOLDS = {
+    patient: envPoints("MHO_PAYOUT_THRESHOLD_PATIENT", 20000),
+    caregiver: envPoints("MHO_PAYOUT_THRESHOLD_CAREGIVER", 20000),
+    hcp: envPoints("MHO_PAYOUT_THRESHOLD_HCP", 50000),
+};
+export const PAYOUT_THRESHOLD = envPoints("MHO_PAYOUT_THRESHOLD", PAYOUT_THRESHOLDS.patient);
+/** The payout level for a member's category ("patient", "care giver", "healthcare professional", "minor patient"...). */
+export const thresholdFor = (category) => PAYOUT_THRESHOLDS[segmentOf(category)] || PAYOUT_THRESHOLD;
 export const CONVERSION_RATE = Number(process.env.MHO_POINTS_PER_USD) > 0 ? 1 / Number(process.env.MHO_POINTS_PER_USD) : 0.001;
 const SOURCE = { survey: "Response", profile: "Profile", referral: "Referral" };
 
@@ -117,7 +128,7 @@ export async function ledgerFor(user) {
  * Balance and breakdown. points = everything earned and not rejected, minus payouts. Rows on hold are counted in
  * heldPoints and left out of the total, approved and pending points until an admin releases them.
  */
-export function summarize(rows) {
+export function summarize(rows, user) {
     const live = rows.filter((r) => r.status !== "Rejected");
     const sum = (list) => list.reduce((a, r) => a + r.points, 0);
     const earned = live.filter((r) => r.points > 0);
@@ -135,7 +146,7 @@ export function summarize(rows) {
         redeemPoints: paidOut,
         respPoints: by("survey"),
         bySource: { survey: by("survey"), profile: by("profile"), referral: by("referral"), social: by("social"), other: by("other") },
-        threshold: PAYOUT_THRESHOLD,
+        threshold: user ? thresholdFor(user.category) : PAYOUT_THRESHOLD,
         conversionRate: CONVERSION_RATE,
     };
 }
@@ -143,7 +154,7 @@ export function summarize(rows) {
 /** The balance and the ledger, without syncing first. */
 export async function readPoints(user) {
     const rows = await ledgerFor(user);
-    return { ...summarize(rows), history: rows };
+    return { ...summarize(rows, user), history: rows };
 }
 
 /** Sync, then read: what GET /api/v1/me/points answers. */
