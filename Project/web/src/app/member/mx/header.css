@@ -64,8 +64,9 @@
 .mx-notepop ul { list-style: none; margin: 0; padding: 6px; max-height: 360px; overflow-y: auto; }
 .mx-notepop li { animation: mxSlideIn .35s var(--ease) backwards; animation-delay: calc(var(--i) * 45ms); }
 @keyframes mxSlideIn { from { opacity: 0; transform: translateX(14px); } }
-.mx-notepop li > a, .mx-notepop li > div { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 12px; text-decoration: none; color: inherit; position: relative; }
-.mx-notepop li > a:hover { background: var(--line); }
+.mx-notepop li > button { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+.mx-notepop li > :is(a, div, button) { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 12px; text-decoration: none; color: inherit; position: relative; }
+.mx-notepop li > :is(a, button):hover { background: var(--line); }
 .mx-notepop .ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; color: #fff; background: var(--accent); }
 .mx-notepop .ic.action { background: linear-gradient(135deg, #FF7A45, #FF4D6D); }
 .mx-notepop .ic.info { background: linear-gradient(135deg, var(--accent-2), var(--accent)); }
@@ -153,3 +154,5 @@
   .mx-top *, .mx-top *::before, .mx-top *::after, .mx-menu * { animation: none !important; transition: none !important; }
   .mx-qring circle { stroke-dashoffset: 0; }
 }
+/* on a phone the notes use the width of the screen, not the place of the bell */
+@media (max-width: 640px) { .mx-notepop { position: fixed; top: calc(var(--top-h) + 6px); left: 12px; right: 12px; width: auto; } }
