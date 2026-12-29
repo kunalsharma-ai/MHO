@@ -1,0 +1,7 @@
+/* Special-day themes (EventTheme.jsx). The background, the greeting line and the look of the day bring their
+   own styles; the parts they dress are named in eventParts.js. */
+.mx .mx-evt-page { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.mx .mx-evt-card:empty { display: none; } /* no gap on an ordinary day */
+.mx .mx-evt-card .evt { margin: 0; }
+/* the bell takes the shape of the day; the ring that calls attention to it stays round */
+.mx[data-evt-skin] .mx-bell .mx-ripple { border-radius: 14px; }
