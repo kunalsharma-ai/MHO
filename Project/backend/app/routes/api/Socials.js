@@ -16,7 +16,7 @@ import crypto from "crypto";
 import mongoose from "mongoose";
 import { Social, SocialFollow, Reward, User } from "../../model/index.js";
 import { requireAdmin, requireMember, optionalMember } from "../../../utils/access.js";
-import { findShot, storeShot } from "../../utils/socialShots.js";
+import { readShot, storeShot } from "../../utils/socialShots.js";
 import { replacesFollowCard } from "../../member/socialRewards.js";
 
 const ok = (res, message, data) => res.json({ status: "success", message, data });
@@ -163,8 +163,8 @@ follow.patch("/verify/:id", requireAdmin, wrap(async (req, res) => {
 follow.get("/screenshot/:id", requireAdmin, wrap(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, "Not found");
     const f = await SocialFollow.findOne({ _id: req.params.id, origin: req.origin }).lean();
-    const file = f?.screenshot ? findShot(f.screenshot) : "";
-    if (!file) return bad(res, 404, "Not found");
+    const shot = f?.screenshot ? await readShot(f.screenshot) : null;
+    if (!shot) return bad(res, 404, "Not found");
     res.set("Cache-Control", "private, no-store");
-    res.sendFile(file);
+    res.type(shot.contentType).send(shot.data);
 }));
