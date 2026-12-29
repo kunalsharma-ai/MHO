@@ -16,7 +16,7 @@ import { buildInbox, isNew, useSeen } from "./messages";
 import ProfilePrompt from "./ProfilePrompt";
 import { SocialPopup, useSocial } from "./social";
 import { EventThemeProvider, eventVars } from "./EventTheme";
-import { ConnectPopup, useConnect } from "./connect";
+import { ConnectLogo, ConnectPopup, useConnect } from "./connect";
 import "./theme.css";
 import { useLite } from "./perf";
 import "./header.css";
@@ -308,7 +308,7 @@ function Nav({ onNavigate }) {
         const on = path === href || path.startsWith(`${href}/`) || (href === "/member/myaccount" && path.startsWith("/member/settings"));
         return (
           <Link key={href} href={href} data-tour={tour} aria-current={on ? "page" : undefined} style={{ "--i": i }} onClick={onNavigate}>
-            <span className="ic"><Icon name={icon} size={18} /></span><span className="lbl">{(t(key) !== key && t(key)) || label}</span>
+            <span className="ic">{href === "/member/connect" ? <ConnectLogo size={26} /> : <Icon name={icon} size={18} />}</span><span className="lbl">{(t(key) !== key && t(key)) || label}</span>
             {counts[href] > 0 && <span className="n" aria-label={`${counts[href]} new`}>{counts[href]}</span>}
           </Link>
         );

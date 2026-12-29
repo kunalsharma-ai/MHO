@@ -1,5 +1,5 @@
 "use client";
-// Connect on MyHealthOpinions: gives the shared screens (Connect.jsx, the same file on the other panels' sites) this site's API
+// SampConnect on MyHealthOpinions: gives the shared screens (Connect.jsx, the same file on the other panels' sites) this site's API
 // and router.
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import { useTourActive } from "@/Context/tourStore";
 import { useMx } from "../data";
 import { apiMessage, apiOk } from "../kit";
 import { ConnectNotice, ConnectPage, useConnectState } from "./Connect.jsx";
+export { ConnectLogo } from "./Connect.jsx";
 import "./connect.css";
 
 const PATH = "/api/v1/me/connect";
@@ -31,7 +32,7 @@ function useSite() {
 }
 const useMemberKey = () => useMx().member?._id || null;
 
-/** { show, unread }: whether the menu shows Connect, and its unread messages. */
+/** { show, unread }: whether the menu shows SampConnect, and its unread messages. */
 export const useConnect = () => useConnectState(useSite(), useMemberKey());
 export const ConnectScreen = () => <ConnectPage site={useSite()} member={useMemberKey()} />;
 export const ConnectPopup = () => {
