@@ -75,16 +75,18 @@ export const THEMES = [
 /** CSS variables of a colour theme, set on the member area root. */
 export function themeVars(id, panel) {
   const t = THEMES.find((x) => x.id === id);
-  if (!t || !t.sw) return undefined;
-  const [a, b] = t.sw;
+  return t?.sw ? colourVars(t.sw, t.deep, panel) : undefined;
+}
+/** The same for any two colours and their dark shade (also used by the special-day themes). */
+export function colourVars([a, b], deep, panel) {
   const v = {
     "--accent": a, "--accent-2": b, "--focus": a,
     "--cta": `linear-gradient(115deg, ${a} 0%, ${b} 100%)`, "--cta-sh": `0 14px 28px -12px ${b}aa`,
     "--brandtext": `linear-gradient(115deg, ${a}, ${b})`, "--meter": `linear-gradient(90deg, ${a}, ${b})`,
-    "--vault": `linear-gradient(160deg, ${t.deep} 0%, ${t.deep}ee 55%, ${b}88 140%)`,
+    "--vault": `linear-gradient(160deg, ${deep} 0%, ${deep}ee 55%, ${b}88 140%)`,
     "--nav-on": `linear-gradient(115deg, ${a}, ${b})`, "--nav-on-ink": "#fff", "--tint-a": a, "--tint-b": b,
   };
-  if (panel !== "patient") v["--bar"] = `linear-gradient(120deg, ${t.deep} 0%, ${t.deep} 45%, ${b}cc 140%)`;
+  if (panel !== "patient") v["--bar"] = `linear-gradient(120deg, ${deep} 0%, ${deep} 45%, ${b}cc 140%)`;
   return v;
 }
 
