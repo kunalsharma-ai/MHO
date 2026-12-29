@@ -16,7 +16,7 @@ import { User, Response, Survey, Reward, ExpertVerification, SupportAutoAction }
 import { memberType } from "./members.js";
 import { maskEmail } from "./mask.js";
 import { AdminError } from "./http.js";
-import { readPoints, refId, PAYOUT_THRESHOLD, REFERRAL_POINTS } from "../lib/points.js";
+import { readPoints, refId, thresholdFor, REFERRAL_POINTS } from "../lib/points.js";
 import { profileStatus } from "../lib/profileStatus.js";
 import { issueToken } from "../lib/tokens.js";
 import { sendSegmentMail } from "../lib/mail.js";
@@ -141,7 +141,7 @@ export async function snapshot(origin, id, q = {}) {
         email_masked: u.mail ? maskEmail(u.mail) : null,
         is_hcp: isHcp,
         points_balance: Number(points.totalPoints) || 0,
-        redeem_threshold: PAYOUT_THRESHOLD,
+        redeem_threshold: thresholdFor(u.category),
         currency: "USD",
         last_otp_at: null,
         invitations_30d: invites,
@@ -156,7 +156,7 @@ export async function snapshot(origin, id, q = {}) {
         referral,
         hcp: isHcp ? { verification_status: expert ? (expert.status === "requested" ? "pending" : expert.status === "declined" ? "rejected" : expert.status) : null, expected_by: null, reject_reason: null, payment_days: null } : null,
         reward_options: [],
-        min_redemption: PAYOUT_THRESHOLD,
+        min_redemption: thresholdFor(u.category),
     };
 }
 

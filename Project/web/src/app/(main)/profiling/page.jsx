@@ -297,9 +297,9 @@ function page() {
             to analyse their accurate information and to filter them for survey
             Incentive engagement. Each panel member get 50-100 scoring points
             against each profiling completion with in the validation applicable
-            at our end, and they have to achieve the threshold of 1000 points to
-            claim the rewarded amount which is processed through their PayPal
-            ID.
+            at our end. Rewards can be claimed once the approved balance reaches
+            20,000 points ($20) for patients and caregivers, or 50,000 points
+            ($50) for healthcare professionals (1,000 points = $1).
           </ListItem>
           <ListItem>
             After the registration process completion as well as after every
