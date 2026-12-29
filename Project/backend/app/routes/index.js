@@ -23,6 +23,7 @@ import enquiryRouter from "./api/Enquiry.js";
 import { socials as socialsRouter, follow as followRouter } from "./api/Socials.js";
 
 import { parentPage } from "../member/connect.js";
+import { workerFile } from "../member/connectWorker.js";
 import { isAuthenticated } from "../../utils/index.js";
 import { requireAdmin } from "../../utils/access.js";
 import { bindRequest } from "../../utils/requestContext.js";
@@ -56,6 +57,8 @@ router
     // the page behind the link in the mail to a teen's parent (no sign-in, one-parent token)
     .get("/api/v1/connect-parent", parentPage)
     .post("/api/v1/connect-parent", parentPage)
+    // SampConnect's notifications in the browser: a worker and its picture, nothing of a member
+    .get("/api/v1/connect-push/:file", workerFile)
     // follow MHO on social media for bonus points: the pages, the member's requests and the admin's decision
     .use("/api/v1/testimonial", testimonialRouter)
     .use("/api/v1/socials", socialsRouter)

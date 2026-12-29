@@ -3,7 +3,8 @@
 import { sendMail as send } from "../../utils/index.js";
 import { User } from "../model/index.js";
 import { approvedLink } from "../lib/guardian.js";
-export const BRAND = { name: "MyHealthOpinions", color: "#a3134c", light: "#f9a8d4", privacy: "/privacy" };
+// page: where a click on a notification opens SampConnect
+export const BRAND = { name: "MyHealthOpinions", color: "#a3134c", light: "#f9a8d4", privacy: "/privacy", page: "/member/connect?o=" };
 export { guardianAgreed } from "./socialRewardsPanel.js";
 
 /** The parent who approved a signed-in teen: { email, name }, or null. */

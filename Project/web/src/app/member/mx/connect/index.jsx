@@ -7,6 +7,7 @@ import { api } from "@/util";
 import { useTourActive } from "@/Context/tourStore";
 import { useMx } from "../data";
 import { apiMessage, apiOk } from "../kit";
+import { ConnectAlerts } from "./Alerts.jsx";
 import { ConnectButton as Button, ConnectNotice, ConnectPage, useConnectNews as useNews, useConnectState } from "./Connect.jsx";
 export { ConnectLogo } from "./Connect.jsx";
 import "./connect.css";
@@ -25,9 +26,11 @@ function useSite() {
   return {
     name: "MyHealthOpinions",
     state: () => call(api.get(PATH)),
-    news: () => call(api.get(`${PATH}/news`)),
+    news: (fresh) => call(api.get(`${PATH}/news${fresh ? "?fresh=1" : ""}`)),
+    terms: () => call(api.get(`${PATH}/terms`)),
+    push: (body) => call(api.post(`${PATH}/push`, body)),
     act: (body) => call(api.post(PATH, body)),
-    go: (section) => router.push(`/member/connect${section ? `?s=${section}` : ""}`),
+    go: (section, link) => router.push(`/member/connect${link ? `?o=${encodeURIComponent(link)}` : section ? `?s=${section}` : ""}`),
     home: () => router.push("/member/dashboard"),
   };
 }
@@ -38,9 +41,17 @@ export const useConnect = () => useConnectState(useSite(), useMemberKey());
 /** What waits in SampConnect, for the bell. */
 export const useConnectNews = () => useNews(useSite(), useMemberKey());
 export const ConnectScreen = () => <ConnectPage site={useSite()} member={useMemberKey()} />;
+/** The first notice, and what is new in SampConnect while the member is elsewhere in the dashboard. */
 export const ConnectPopup = () => {
+  const site = useSite();
+  const member = useMemberKey();
   const touring = useTourActive();
-  return <ConnectNotice site={useSite()} member={useMemberKey()} quiet={touring || BUSY.test(usePathname() || "")} />;
+  return (
+    <>
+      <ConnectNotice site={site} member={member} quiet={touring || BUSY.test(usePathname() || "")} />
+      <ConnectAlerts site={site} member={member} />
+    </>
+  );
 };
 /** The round button in the corner, away while the member answers questions. */
 export const ConnectButton = () => <Button site={useSite()} member={useMemberKey()} quiet={BUSY.test(usePathname() || "")} />;
