@@ -1,31 +1,63 @@
+// Where members' screenshots ("I follow MHO" requests and Social Media Rewards) are kept and read back.
+//
+// They are kept in the panel's own database (collection SocialShot), so they survive a new image and the server needs no
+// folder for them (Kunal, 2026-12-29: only the image changes on the server). Each has a random 24-character name.
+// A copy also goes to the first folder that can be written, because the panel's own /admin/socials page looks there and
+// older screenshots are only there: MHO_SOCIAL_SHOTS if set, else /src/public/social/screenshots, else uploads/social under
+// the working folder, else the temp folder. A folder that can't be written is no problem.
 import fs from "fs";
 import os from "os";
 import path from "path";
+import mongoose from "mongoose";
 
-// Where screenshots go. The API runs as the "node" user in /app (backend Dockerfile), so the old fixed folder
-// /src/public/social/screenshots (docker-compose mounts ./uploads there, which the server creates owned by root) could
-// not be written: every "Verify" ended in "Something went wrong" (issue #114). The first folder that can be written is
-// used, and screenshots are read back from any of them. Keep MHO_SOCIAL_SHOTS (or the mounted folder) writable by
-// uid 1000 so screenshots survive a redeploy; the fallbacks inside the container do not.
-const SHOT_DIRS = [...new Set([
+const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+const dirs = () => [...new Set([
     process.env.MHO_SOCIAL_SHOTS,
     "/src/public/social/screenshots",
     path.join(process.cwd(), "uploads", "social"),
     path.join(os.tmpdir(), "mho-social-screenshots"),
 ].filter(Boolean))];
+const kept = () => mongoose.connection.db.collection("SocialShot");
+const baseOf = (name) => path.basename(String(name || ""));
+const filesOf = (name) => dirs().map((d) => path.join(d, name)).filter((f) => fs.existsSync(f) && fs.statSync(f).isFile());
+
+/** Saves an uploaded file (express-fileupload). Throws when the database can't keep it. */
 export async function storeShot(name, shot) {
-    let last;
-    for (const dir of SHOT_DIRS) {
+    const data = shot.data?.length ? shot.data : fs.readFileSync(shot.tempFilePath);
+    await kept().insertOne({ _id: baseOf(name), data, createdAt: new Date() });
+    for (const dir of dirs()) {
         try {
             fs.mkdirSync(dir, { recursive: true });
-            const file = path.join(dir, name);
-            if (typeof shot.mv === "function") await shot.mv(file);
-            else fs.writeFileSync(file, shot.data);
-            return file;
-        } catch (e) {
-            last = e;
-        }
+            fs.writeFileSync(path.join(dir, baseOf(name)), data);
+            return;
+        } catch { /* not writable: the next one */ }
     }
-    throw last || new Error("no folder for screenshots");
 }
-export const findShot = (name) => SHOT_DIRS.map((d) => path.join(d, path.basename(name))).find((f) => fs.existsSync(f)) || "";
+
+/** { contentType, data (Buffer) } of a stored screenshot, or null when it is gone. */
+export async function readShot(name) {
+    const base = baseOf(name);
+    if (!base) return null;
+    const contentType = MIME[path.extname(base).slice(1).toLowerCase()] || "application/octet-stream";
+    const row = await kept().findOne({ _id: base }, { promoteBuffers: true });
+    if (row) return { contentType, data: row.data };
+    const [file] = filesOf(base);
+    return file ? { contentType, data: fs.readFileSync(file) } : null;
+}
+
+/** The same as MADP reads it (data in base64); null when it is gone or can't be read. */
+export async function shotForMadp(name) {
+    try {
+        const shot = await readShot(name);
+        return shot ? { ...shot, data: shot.data.toString("base64") } : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function removeShot(name) {
+    const base = baseOf(name);
+    if (!base) return;
+    await kept().deleteOne({ _id: base });
+    for (const f of filesOf(base)) try { fs.unlinkSync(f); } catch { /* already gone */ }
+}

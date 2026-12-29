@@ -37,15 +37,18 @@ EXPOSE 3000
 CMD ["nodemon", "app/server.js"]
 
 FROM node:22-alpine AS production
-WORKDIR /app
-# The API writes log files into its work folder, so the node user must own it.
-RUN chown node:node /app
-# Screenshots sent with "Verify follow" when no writable folder is mounted (routes/api/Socials.js, #114)
-RUN mkdir -p /app/uploads/social && chown -R node:node /app/uploads
+# The code runs from /srv/api, not from /app: the server's compose file puts old copies of some code files on /app/app
+# (controller/Profile.js, new-module), and here they can't replace the code of this image. A new image is then all a
+# deploy needs. Logs and screenshots still go to /app/app/logs and /app/uploads, where the server keeps them.
+WORKDIR /srv/api
 ENV NODE_ENV=production
 ENV port=3000
 # Copy the built folder: it holds node_modules, which a plain `COPY . .` here would not (they are dockerignored).
 COPY --from=build --chown=node:node /app ./
+RUN rm -rf app/logs uploads \
+    && mkdir -p /app/app/logs /app/uploads/social \
+    && ln -s /app/app/logs app/logs && ln -s /app/uploads uploads \
+    && chown -R node:node /app && chown node:node /srv/api
 USER node
 EXPOSE 3000
 CMD ["node", "app/server.js"]
