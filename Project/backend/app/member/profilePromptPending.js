@@ -14,7 +14,7 @@ export const DEFAULT_TEXT = {
 // teens have no profiles of their own in the bank, only questions tagged for them
 export const EXTRA_CATEGORIES = [MINOR_CATEGORY];
 
-/** { left, slug } for this member, or null when they must not be asked (a teen without the parent's approval). */
+/** { left, slug, open: the slugs that can be done now } for this member, or null when they must not be asked (a teen without the parent's approval). */
 export async function pendingFor(req) {
     const { user, origin } = req;
     if (isMinor(user)) {
@@ -27,5 +27,5 @@ export async function pendingFor(req) {
     }
     const { sections } = await profileStatus(user);
     const waiting = sections.filter((s) => !s.locked && !s.optionalOnly && s.status !== "complete" && s.total > s.answered);
-    return { left: waiting.reduce((n, s) => n + s.total - s.answered, 0), slug: waiting[0]?.slug || null };
+    return { left: waiting.reduce((n, s) => n + s.total - s.answered, 0), slug: waiting[0]?.slug || null, open: waiting.map((s) => s.slug) };
 }

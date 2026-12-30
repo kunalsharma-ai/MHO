@@ -146,7 +146,7 @@ export async function setStatus(origin, id, status) {
     if (!STATUSES.includes(status)) throw new AdminError("invalid_value", `status is one of ${STATUSES.join(", ")}`);
     if (!(MOVES[s.status] || MOVES.draft).includes(status)) throw new AdminError("bad_transition", `A ${s.status} survey can't become ${status}`, 409);
     if (status === "active" && !s.link) throw new AdminError("invalid_value", "Add the survey link before it goes live");
-    await Survey.updateOne({ _id: s._id, origin }, { $set: { status } });
+    await Survey.updateOne({ _id: s._id, origin }, { $set: { status, ...(status === "active" && s.status === "draft" ? { launchedAt: new Date() } : {}) } });
     return { before: { status: s.status }, after: { status } };
 }
 

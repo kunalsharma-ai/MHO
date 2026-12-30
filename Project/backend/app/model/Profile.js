@@ -30,6 +30,8 @@ export default mongooseModel(
             type: Number,
             min: 0,
         },
+        // when a profile made in MADP was first switched on; null until then, missing on every other profile
+        openedAt: { type: Date },
         category: {
             type: String,
             required: true,

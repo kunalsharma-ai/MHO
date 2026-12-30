@@ -59,7 +59,7 @@ export async function surveysFor(user, profile = null) {
         // every spelling of the member's segment: surveys made on the admin site can say "caregiver" for a "care giver"
         // member, and an exact match left Available empty for the whole segment
         Survey.find({ category: await categoryCondition(Survey, user.origin, user.category), origin: user.origin, isActive: { $ne: false }, isDeleted: { $ne: true } })
-            .select("slug name summary icon points loi status active filters source link createdAt").lean(),
+            .select("slug name summary icon points loi status active filters source link createdAt launchedAt").lean(),
         Response.find({ user: user._id, isDeleted: { $ne: true } }).select("survey status timeline points updatedAt createdAt").sort({ updatedAt: -1 }).lean(),
         // partner surveys sent by MADP, with the member's own link (admin/partnerSurveys.js)
         openCards(user.origin, user._id, now),
@@ -73,11 +73,14 @@ export async function surveysFor(user, profile = null) {
     const taking = responses.filter((r) => norm(r.status) !== "invited");
     const taken = new Set(taking.map((r) => r.survey?.slug));
     const open = (s) => norm(s.status) === "active" && (!s.active?.from || new Date(s.active.from) <= now) && (!s.active?.to || new Date(s.active.to) >= now);
-    const card = (s) => ({ slug: s.slug, name: s.name, summary: s.summary || "", points: s.points || 0, minutes: s.loi || null, source: s.source, launchedAt: s.active?.from || s.createdAt || null });
+    // when this member could first take it: it went live, its window opened or they were invited, whichever came last
+    const invitedAt = new Map(responses.filter((r) => norm(r.status) === "invited").map((r) => [r.survey?.slug, r.createdAt]));
+    const newAt = (s) => [s.launchedAt || s.createdAt, s.active?.from, invitedAt.get(s.slug)].filter(Boolean).map((d) => new Date(d)).sort((a, b) => b - a)[0] || null;
+    const card = (s) => ({ slug: s.slug, name: s.name, summary: s.summary || "", points: s.points || 0, minutes: s.loi || null, source: s.source, launchedAt: s.active?.from || s.createdAt || null, newAt: newAt(s) });
 
     // an invited member was picked for the survey, so its filters are not asked again
     const invited = new Set(responses.filter((r) => norm(r.status) === "invited").map((r) => r.survey?.slug));
-    const partnerCard = (c) => ({ slug: c.slug, name: c.name, summary: "", points: c.points || 0, minutes: c.minutes || null, source: "external", launchedAt: c.createdAt });
+    const partnerCard = (c) => ({ slug: c.slug, name: c.name, summary: "", points: c.points || 0, minutes: c.minutes || null, source: "external", launchedAt: c.createdAt, newAt: c.createdAt });
     const available = [
         ...cards.filter((c) => c.status === "open").map(partnerCard),
         ...research.filter((s) => open(s) && !taken.has(s.slug) && (invited.has(s.slug) || qualifies(s.filters, answers))).map(card),
