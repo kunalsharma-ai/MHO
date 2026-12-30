@@ -3,8 +3,9 @@
 import { sendMail as send } from "../../utils/index.js";
 import { User } from "../model/index.js";
 import { approvedLink } from "../lib/guardian.js";
-// page: where a click on a notification opens SampConnect
-export const BRAND = { name: "MyHealthOpinions", color: "#a3134c", light: "#f9a8d4", privacy: "/privacy", page: "/member/connect?o=" };
+// page: where a click on a notification opens SampConnect. alertsName: null, because an alert about a new survey never names
+// the health panel: somebody may look over the member's shoulder
+export const BRAND = { name: "MyHealthOpinions", color: "#a3134c", light: "#f9a8d4", privacy: "/privacy", page: "/member/connect?o=", alertsName: null };
 export { guardianAgreed } from "./socialRewardsPanel.js";
 
 /** The parent who approved a signed-in teen: { email, name }, or null. */

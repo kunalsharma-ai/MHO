@@ -59,6 +59,7 @@ export default mongooseModel(
             required:true,
             default:"draft"
         },
+        launchedAt: { type: Date }, // the first time MADP made it live
         loi: {
             type: Number,
             required: true
