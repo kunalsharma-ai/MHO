@@ -3,9 +3,9 @@
 import { sendMail as send } from "../../utils/index.js";
 import { User } from "../model/index.js";
 import { approvedLink } from "../lib/guardian.js";
-// page: where a click on a notification opens SampConnect. alertsName: null, because an alert about a new survey never names
+// signUp: where a parent without an account creates one. page: where a click on a notification opens SampConnect. alertsName: null, because an alert about a new survey never names
 // the health panel: somebody may look over the member's shoulder
-export const BRAND = { name: "MyHealthOpinions", color: "#a3134c", light: "#f9a8d4", privacy: "/privacy", logo: () => process.env.MAIL_LOGO_MHO || "https://mailer.frequentresearch.com/mailer/v7/brand/mho-mark.png", page: "/member/connect?o=", alertsName: null };
+export const BRAND = { name: "MyHealthOpinions", color: "#a3134c", light: "#f9a8d4", privacy: "/privacy", logo: () => process.env.MAIL_LOGO_MHO || "https://mailer.frequentresearch.com/mailer/v7/brand/mho-mark.png", page: "/member/connect?o=", signUp: "/sign-up", alertsName: null };
 export { guardianAgreed } from "./socialRewardsPanel.js";
 
 /** The parent who approved a signed-in teen: { email, name }, or null. */
@@ -14,6 +14,9 @@ export async function parentOf(req) {
     const u = link && (await User.findOne({ _id: link.parent, isDeleted: { $ne: true } }).select("mail name").lean());
     return u?.mail ? { email: u.mail, name: u.name?.first || "" } : null;
 }
+
+/** The member account with this e-mail address, or null. */
+export const accountOf = (origin, email) => User.findOne({ origin, mail: String(email || "").trim().toLowerCase(), isDeleted: { $ne: true } }).lean();
 
 /** True only when the mail service took it; its client answers with a status instead of throwing. */
 export async function sendMail(req, to, subject, html) {

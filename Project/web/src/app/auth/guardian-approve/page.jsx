@@ -50,7 +50,7 @@ function Approve() {
     const r = await api.post(`/api/v1/guardian/invite/${approve ? "approve" : "decline"}`, { link, code, accepted: Object.keys(accepted).filter((k) => accepted[k]), ...(approve && own !== null ? { parentSurveys: own } : {}) });
     setBusy(false);
     if (!ok(r)) { setErr(r?.message || "That didn’t work. Please try again."); return; }
-    setState({ step: approve ? "approved" : "declined", message: r.message, teen: r.data?.teen });
+    setState({ step: approve ? "approved" : "declined", message: r.message, teen: r.data?.teen, sampConnect: r.data?.sampConnect });
   };
 
   const s = state;
@@ -139,6 +139,14 @@ function Approve() {
           <>
             <h1>Thank you</h1>
             <p role="status">{s.message}</p>
+            {/* only sent while SampConnect is open to this teen; the page behind it asks the two questions */}
+            {s.sampConnect && (
+              <section className="ga-terms" aria-labelledby="ga-sc">
+                <h2 id="ga-sc" style={{ margin: 0, fontSize: 18 }}>SampConnect for {s.teen?.firstName || "your teen"}, and for you (optional)</h2>
+                <p>SampConnect is the activity space in our dashboard. It stays closed for {s.teen?.firstName || "your teen"} until you read its Terms and say yes. On the same page you can also open it for yourself. Two separate choices, and neither changes the approval you just gave.</p>
+                <div className="ga-actions"><a className="ga-btn ghost" href={s.sampConnect} target="_blank" rel="noopener">Read and choose</a></div>
+              </section>
+            )}
             <div className="ga-actions"><a className="ga-btn" href="/member/guardian">{s.teen?.firstName ? `Open ${s.teen.firstName}’s profile` : "Open their profile"}</a></div>
           </>
         )}
