@@ -14,6 +14,7 @@ import { sectionHref, sectionTitle } from "./parts";
 import { LanguageButton, LanguagePicker, TranslateStatus } from "./lang/Language";
 import { buildInbox, isNew, useSeen } from "./messages";
 import ProfilePrompt from "./ProfilePrompt";
+import DeviceReport from "./DeviceReport";
 import { SocialPopup, useSocial } from "./social";
 import { EventThemeProvider, eventVars } from "./EventTheme";
 import { ConnectButton, ConnectLogo, ConnectPopup, PanelNewsIcon, useConnect, useConnectNews, usePanelNews } from "./connect";
@@ -384,6 +385,7 @@ function Frame({ children }) {
         </main>
       </div>
       <ProfilePrompt member={member} />
+      <DeviceReport member={member} />
       <SocialPopup />
       <ConnectPopup />
       <ConnectButton />
