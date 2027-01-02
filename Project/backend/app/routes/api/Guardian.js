@@ -4,7 +4,8 @@
 //                                              they have approved (parent)
 //   POST  /api/v1/guardian/resend              teen: send the approval email again, optionally to a corrected address
 //   POST  /api/v1/guardian/invite              parent: what an approval link asks ({ link, code }); does not spend it
-//   POST  /api/v1/guardian/invite/approve      parent: approve ({ link, code, accepted: [term names] })
+//   POST  /api/v1/guardian/invite/approve      parent: approve ({ link, code, accepted: [term names],
+//                                              parentSurveys?: true | false, the parent's own surveys })
 //   POST  /api/v1/guardian/invite/decline      parent: decline ({ link, code })
 //   GET   /api/v1/guardian/questionnaire/:who  the teen's profile questions with each answer and who gave it
 //   PATCH /api/v1/guardian/answers/:who        save answers ({ question: value }); refused ones are listed
@@ -24,6 +25,7 @@ import {
     MINOR_CATEGORY, isMinor, latestLink, childrenOf, maskEmail, issueLinkCode, inspectLinkCode,
     writeAnswers, historyOf, REFUSAL_TEXT,
 } from "../../lib/guardian.js";
+import { parentSurveys } from "../../lib/parentSurveys.js";
 import { teenQuestionnaire } from "../../lib/teenQuestionnaire.js";
 
 const router = express.Router();
@@ -123,10 +125,11 @@ router.post("/invite/approve", limits.token, wrap(async (req, res) => {
     const accepted = new Set(Array.isArray(req.body?.accepted) ? req.body.accepted.map(String) : []);
     const missing = inv.terms.filter((t) => t.isRequired && !accepted.has(t.name));
     if (missing.length) return fail(res, 422, "TERMS_REQUIRED", "Please accept every required statement to approve.", { data: { missing: missing.map((t) => t.name) } });
+    const own = parentSurveys(req.body?.parentSurveys);
     // one approval only: the update matches the link while it is still pending
     const r = await GuardianLink.updateOne(
         { _id: inv.link._id, status: "pending", tokenHash: inv.link.tokenHash },
-        { $set: { status: "approved", parent: req.user._id, decidedAt: new Date(), decidedFrom: ipHash(clientIp(req)), tokenHash: null, accepted: inv.terms.filter((t) => accepted.has(t.name)) } }
+        { $set: { status: "approved", parent: req.user._id, decidedAt: new Date(), decidedFrom: ipHash(clientIp(req)), tokenHash: null, accepted: inv.terms.filter((t) => accepted.has(t.name)), ...(own ? { surveys: own } : {}) } }
     );
     if (r.modifiedCount !== 1) return fail(res, 410, "LINK_USED", LINK_TEXT.used);
     await touchMember(inv.minor._id);

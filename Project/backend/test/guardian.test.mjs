@@ -184,7 +184,10 @@ test("approval: only the invited email, from an adult's own login, after accepti
     const unaccepted = await call("POST", "/guardian/invite/approve", { ...inv, accepted: ["updates"] }, parent.token);
     assert.equal(unaccepted.status, 422);
     assert.equal(unaccepted.body.code, "TERMS_REQUIRED");
-    const ok = await call("POST", "/guardian/invite/approve", { ...inv, accepted: ["parent-consent"] }, parent.token);
+    const ok = await call("POST", "/guardian/invite/approve", { ...inv, accepted: ["parent-consent"], parentSurveys: false }, parent.token);
+    // the parent's own answer about surveys for themselves is kept with the approval, and never needed for it
+    const own = (await db.collection("GuardianLink").findOne({ _id: new mongoose.Types.ObjectId(inv.link) }))?.surveys;
+    assert.equal(own?.answer, "no");
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const again = await call("POST", "/guardian/invite/approve", { ...inv, accepted: ["parent-consent"] }, parent.token);
     assert.equal(again.status, 410);
