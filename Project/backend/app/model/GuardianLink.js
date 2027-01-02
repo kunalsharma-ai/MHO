@@ -21,6 +21,8 @@ const schema = new mongoose.Schema(
         decidedFrom: { type: String, default: null }, // hashed IP
         // what the parent agreed to, copied from the "minor patient" category terms at the moment of approval
         accepted: { type: [{ name: String, body: String, isRequired: Boolean, _id: false }], default: undefined },
+        // the parent's own answer about surveys for themselves (lib/parentSurveys.js); empty when left open
+        surveys: { answer: { type: String, enum: ["yes", "no"] }, at: Date, version: String },
         origin: { type: String, required: true },
     },
     { versionKey: false, collection: "GuardianLink", timestamps: true }

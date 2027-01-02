@@ -18,6 +18,7 @@ function Approve() {
   const code = params?.get("code") || "";
   const [state, setState] = React.useState({ step: "loading" }); // loading | login | invite | error | approved | declined
   const [accepted, setAccepted] = React.useState({});
+  const [own, setOwn] = React.useState(null); // surveys for the parent themselves: true, false, or null while left open
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState("");
 
@@ -46,7 +47,7 @@ function Approve() {
 
   const decide = async (approve) => {
     setBusy(true); setErr("");
-    const r = await api.post(`/api/v1/guardian/invite/${approve ? "approve" : "decline"}`, { link, code, accepted: Object.keys(accepted).filter((k) => accepted[k]) });
+    const r = await api.post(`/api/v1/guardian/invite/${approve ? "approve" : "decline"}`, { link, code, accepted: Object.keys(accepted).filter((k) => accepted[k]), ...(approve && own !== null ? { parentSurveys: own } : {}) });
     setBusy(false);
     if (!ok(r)) { setErr(r?.message || "That didn’t work. Please try again."); return; }
     setState({ step: approve ? "approved" : "declined", message: r.message, teen: r.data?.teen });
@@ -103,6 +104,17 @@ function Approve() {
                       <input type="checkbox" checked={Boolean(accepted[t.name])} onChange={(e) => setAccepted((a) => ({ ...a, [t.name]: e.target.checked }))} />
                       <span dangerouslySetInnerHTML={{ __html: t.body }} />
                       {t.isRequired ? <em>Required</em> : <em className="opt">Optional</em>}
+                    </label>
+                  ))}
+                </fieldset>
+                {/* a question of its own, not part of the approval: nothing is chosen beforehand and it can be left open */}
+                <fieldset className="ga-terms">
+                  <legend>For you (optional)</legend>
+                  <p><b>Would you, the parent or guardian, like surveys too?</b> Sometimes we also have surveys for parents. We only email them to you if you say yes, and you can stop at any time with the link in each email. Your choice changes nothing for {s.teenFirstName}.</p>
+                  {[[true, "Yes, email me surveys"], [false, "No, thank you"]].map(([v, text]) => (
+                    <label key={text} className="ga-term">
+                      <input type="radio" name="parent-surveys" checked={own === v} onChange={() => setOwn(v)} />
+                      <span>{text}</span>
                     </label>
                   ))}
                 </fieldset>
