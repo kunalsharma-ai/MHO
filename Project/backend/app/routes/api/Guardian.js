@@ -26,6 +26,7 @@ import {
     writeAnswers, historyOf, REFUSAL_TEXT,
 } from "../../lib/guardian.js";
 import { parentSurveys } from "../../lib/parentSurveys.js";
+import { parentLink } from "../../member/connect.js";
 import { teenQuestionnaire } from "../../lib/teenQuestionnaire.js";
 
 const router = express.Router();
@@ -133,7 +134,7 @@ router.post("/invite/approve", limits.token, wrap(async (req, res) => {
     );
     if (r.modifiedCount !== 1) return fail(res, 410, "LINK_USED", LINK_TEXT.used);
     await touchMember(inv.minor._id);
-    ok(res, `You’ve approved ${inv.minor.name?.first || "your teen"}’s account. You can now see and answer their profile questions from your account.`, { teen: { id: String(inv.minor._id), firstName: inv.minor.name?.first || "" } });
+    ok(res, `You’ve approved ${inv.minor.name?.first || "your teen"}’s account. You can now see and answer their profile questions from your account.`, { teen: { id: String(inv.minor._id), firstName: inv.minor.name?.first || "" }, sampConnect: await parentLink(req.origin, inv.minor._id) });
 }));
 
 router.post("/invite/decline", limits.token, wrap(async (req, res) => {
